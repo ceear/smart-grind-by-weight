@@ -21,7 +21,9 @@ void DisplayManager::init() {
         HW_DISPLAY_COLOR_ORDER, HW_DISPLAY_OFFSET_X_PX, HW_DISPLAY_IPS_INVERT_X, HW_DISPLAY_IPS_INVERT_Y);
 
     
-    if (!gfx_device->begin()) {
+    // Start the QSPI bus at the configured clock (higher than the library's 40 MHz
+    // default) for faster full-screen transfers / smoother swiping.
+    if (!gfx_device->begin(HW_DISPLAY_QSPI_SPEED_HZ)) {
         return;
     }
     
@@ -38,9 +40,12 @@ void DisplayManager::init() {
     // RGB565 format (16bit per pixel)
     draw_buffer = nullptr;
     dma_staging_buffer = nullptr;
-    dma_staging_rows = 16;
+    dma_staging_rows = HW_DISPLAY_DMA_STAGING_ROWS;
 
-    const size_t draw_rows = 40; // 280 * 40 * 2 = 22,400 bytes
+    // Full-screen draw buffer in PSRAM: a full-screen redraw (e.g. swiping between mode
+    // screens) renders in one pass instead of many partial slices -> less overhead and
+    // steadier frame timing. Small/partial invalidations still only render their area.
+    const size_t draw_rows = HW_DISPLAY_DRAW_BUFFER_ROWS;
     buffer_size = screen_width * draw_rows * sizeof(uint16_t);
 
     draw_buffer = static_cast<lv_color_t*>(

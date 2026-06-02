@@ -55,6 +55,20 @@
 #define HW_DISPLAY_COLOR_ORDER 20                                              // Color channel ordering
 #define HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT 15                               // Minimum brightness percentage (to avoid too dim to see)
 
+// QSPI bus clock for the AMOLED panel. The GFX library defaults to 40 MHz; the
+// CO5300 panel on this board runs at 80 MHz, which halves the full-screen transfer
+// time (~12 ms -> ~6 ms) and removes the stutter when swiping between mode screens.
+// If you see display artifacts/flicker, step down to 60-72 MHz.
+#define HW_DISPLAY_QSPI_SPEED_HZ 80000000
+
+// LVGL draw buffer height in rows (allocated in PSRAM). A full-screen buffer lets a
+// full-screen redraw (horizontal swipe) render in a single pass instead of ~12 partial
+// slices, reducing per-frame overhead and frame-time jitter.
+#define HW_DISPLAY_DRAW_BUFFER_ROWS HW_DISPLAY_HEIGHT_PX
+// Internal DMA staging buffer height (rows). DMA-capable internal RAM; kept modest to
+// preserve internal RAM for WiFi/BLE. Auto-halves if allocation fails.
+#define HW_DISPLAY_DMA_STAGING_ROWS 32
+
 //------------------------------------------------------------------------------
 // SERIAL COMMUNICATION
 //------------------------------------------------------------------------------

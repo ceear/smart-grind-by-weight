@@ -1,6 +1,8 @@
 #include "diagnostics_controller.h"
 #include "../hardware/hardware_manager.h"
 #include "../hardware/WeightSensor.h"
+#include "../hardware/display_manager.h"
+#include "../hardware/touch_driver.h"
 #include "../controllers/grind_controller.h"
 #include "../config/constants.h"
 
@@ -22,6 +24,7 @@ void DiagnosticsController::update(HardwareManager* hw_mgr, GrindController* gri
     // Phase 1: Calibration flag and boot diagnostics
     check_load_cell_calibration(sensor);
     check_load_cell_boot_fault(sensor);
+    check_touch_boot_fault(hw_mgr);
 
     // Phase 5: Add noise monitoring
     check_load_cell_noise(sensor, uptime_ms);
@@ -65,6 +68,18 @@ void DiagnosticsController::check_load_cell_boot_fault(WeightSensor* sensor) {
             set_diagnostic_active(DiagnosticCode::HX711_SAMPLE_RATE_INVALID);
             clear_diagnostic(DiagnosticCode::HX711_NOT_CONNECTED);
             break;
+    }
+}
+
+void DiagnosticsController::check_touch_boot_fault(HardwareManager* hw_mgr) {
+    if (!hw_mgr) return;
+    DisplayManager* display = hw_mgr->get_display();
+    if (!display) return;
+
+    if (display->get_touch_driver()->init_failed()) {
+        set_diagnostic_active(DiagnosticCode::TOUCH_NOT_RESPONDING);
+    } else {
+        clear_diagnostic(DiagnosticCode::TOUCH_NOT_RESPONDING);
     }
 }
 
@@ -142,6 +157,9 @@ DiagnosticCode DiagnosticsController::get_highest_priority_warning() const {
     if (find_diagnostic(DiagnosticCode::HX711_SAMPLE_RATE_INVALID)) {
         return DiagnosticCode::HX711_SAMPLE_RATE_INVALID;
     }
+    if (find_diagnostic(DiagnosticCode::TOUCH_NOT_RESPONDING)) {
+        return DiagnosticCode::TOUCH_NOT_RESPONDING;
+    }
     if (find_diagnostic(DiagnosticCode::MECHANICAL_INSTABILITY)) {
         return DiagnosticCode::MECHANICAL_INSTABILITY;
     }
@@ -198,6 +216,8 @@ const char* DiagnosticsController::get_diagnostic_message(DiagnosticCode code) c
             return "Sustained sensor noise detected. Check connections and environment.";
         case DiagnosticCode::MECHANICAL_INSTABILITY:
             return "Mechanical instability detected. Check grinder mounting and connections.";
+        case DiagnosticCode::TOUCH_NOT_RESPONDING:
+            return "Touch controller not responding. Restart the device; use web/BLE meanwhile.";
         case DiagnosticCode::NONE:
         default:
             return "";

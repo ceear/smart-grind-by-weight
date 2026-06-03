@@ -16,6 +16,15 @@
 #define HW_TOUCH_I2C_SCL_PIN 48                                                // I2C clock pin for capacitive touch controller
 #define HW_TOUCH_I2C_ADDRESS 0x38                                              // I2C address of FT3168 touch controller
 
+// Touch init robustness: a warm reboot can leave the touch chip mid-I2C-transaction,
+// holding SDA low (stuck bus) -> touch dead until another reboot. At init we run a
+// bit-bang bus recovery and probe the chip; if it doesn't respond we retry briefly.
+#define HW_TOUCH_RECOVERY_CLOCK_PULSES 10                                      // SCL pulses to free a stuck slave
+#define HW_TOUCH_RECOVERY_HALF_PERIOD_US 5                                     // ~100 kHz during recovery clocking
+#define HW_TOUCH_PROBE_TIMEOUT_MS 50                                          // i2c_master_probe timeout per attempt
+#define HW_TOUCH_INIT_RETRY_WINDOW_MS 2000                                     // Keep retrying init for up to this long
+#define HW_TOUCH_INIT_RETRY_INTERVAL_MS 500                                    // Delay between init retry attempts
+
 // Display Controller (QSPI)
 #define HW_DISPLAY_CS_PIN 9                                                    // SPI chip select for display controller
 #define HW_DISPLAY_SCK_PIN 10                                                  // SPI clock for display controller

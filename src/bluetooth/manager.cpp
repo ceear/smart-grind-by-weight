@@ -17,6 +17,7 @@
 #include "../hardware/hardware_manager.h"
 #include "../hardware/WeightSensor.h"
 #include "../controllers/grind_controller.h"
+#include "../network/wifi_manager.h"
 
 BluetoothManager::BluetoothManager()
     : ble_server(nullptr)
@@ -977,7 +978,7 @@ void BluetoothManager::update_hardware_info() {
     if (!sysinfo_hardware_characteristic) return;
     
     char buffer[BLE_SYSINFO_MAX_PAYLOAD_BYTES];
-    
+
     snprintf(buffer, sizeof(buffer),
         "{"
         "\"load_cell_active\":true,"
@@ -985,9 +986,11 @@ void BluetoothManager::update_hardware_info() {
         "\"display_active\":true,"
         "\"touch_active\":true,"
         "\"ble_enabled\":true,"
-        "\"wifi_available\":false,"
+        "\"wifi_available\":true,"
+        "\"wifi_connected\":%s,"
         "\"flash_available\":true"
-        "}"
+        "}",
+        wifi_manager.is_connected() ? "true" : "false"
     );
     
     sysinfo_hardware_characteristic->setValue(buffer);

@@ -30,14 +30,18 @@ python3 tools/grinder.py analyze
 2. **Control Layer** (`src/controllers/`): Business logic and algorithms  
 3. **System Layer** (`src/system/`): State management
 4. **UI Layer** (`src/ui/`): LVGL touchscreen interface
+5. **Network Layer** (`src/network/`): WiFi + web interface (see `docs/WIFI_WEB.md`)
 
 **Key Components:**
 - **HardwareManager**: Central hardware coordinator
 - **GrindController**: 9-phase state machine with predictive flow control, 10 pulse corrections, mechanical instability detection, and time mode additional pulses
 - **LoadCell (HX711)**: Multi-mode precision weight measurement (instant, smoothed, filtered), calibration flag, noise diagnostics
 - **DiagnosticsController**: System health monitoring (calibration status, sustained noise, mechanical instability), state persistence, hysteresis, priority-based warnings
-- **UIManager**: 7 screens with LVGL integration; menu page surfaces quick Tools (Scale view, Calibrate, Tune Pulses, Motor Test) followed by Settings (Bluetooth, Display, Grind Settings) and Info sections (Diagnostics, System Info, Logs & Data, Lifetime Stats), warning icon indicator, split-button layout for time mode pulses
+- **UIManager**: 7 screens with LVGL integration; menu page surfaces quick Tools (Scale view, Calibrate, Tune Pulses, Motor Test) followed by Settings (Bluetooth, WiFi, Display, Grind Settings) and Info sections (Diagnostics, System Info, Logs & Data, Lifetime Stats), warning icon indicator, split-button layout for time mode pulses
 - **StateMachine**: Central state coordination (READY → GRINDING → GRIND_COMPLETE)
+- **SettingsService** (`src/system/`): Single source of truth for all user settings (NVS registry + validated getters/setters + JSON). Shared by the device menu and the web interface so both produce identical results; UI applies cross-task changes via a generation poll in `UIManager::apply_runtime_settings()`.
+- **WiFiManager** (`src/network/`): Non-blocking WiFi lifecycle (OFF / CLIENT / SETUP_AP), event-driven connect, backoff reconnect, async scan, mDNS, NVS credentials. Never blocks boot or the real-time path; runs concurrently with BLE via software coexistence.
+- **WebServerManager** (`src/network/`): Synchronous web server (Arduino-core, no external deps) serving an embedded gzip UI from flash, the REST API, a captive portal, and full-image OTA via `esp_ota_ops`. Serviced by a dedicated low-priority **Network task** on Core 1.
 
 **Update Intervals:** 20ms grind control, 25ms load cell (active), 50ms UI/hardware
 

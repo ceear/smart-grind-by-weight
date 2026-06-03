@@ -9,6 +9,9 @@
 #include "ui/ui_manager.h"
 #include "config/constants.h"
 #include "bluetooth/manager.h"
+#include "system/settings_service.h"
+#include "network/wifi_manager.h"
+#include "network/web_server.h"
 #include "tasks/task_manager.h"
 #include "tasks/weight_sampling_task.h"
 #include "tasks/grind_control_task.h"
@@ -67,6 +70,7 @@ void setup() {
     }
     
     hardware_manager.init();
+    settings_service.init();
     profile_controller.init(hardware_manager.get_preferences());
     statistics_manager.init(hardware_manager.get_preferences());
     grind_controller.init(hardware_manager.get_load_cell(), hardware_manager.get_grinder(), hardware_manager.get_preferences());
@@ -109,10 +113,9 @@ void setup() {
         }
     });
     
-    // Enable BLE by default during bootup with 2-minute timeout
-    // (Previously disabled by default for security, now enabled for user convenience)
+    // Enable BLE by default during bootup with a timeout.
     bluetooth_manager.enable_during_bootup();
-    
+
     // Initialize individual task modules BEFORE TaskManager creates FreeRTOS tasks
     // This ensures all task dependencies are ready before tasks start running
     LOG_BLE("[STARTUP] Initializing task module dependencies...\n");
@@ -122,6 +125,13 @@ void setup() {
     
     LOG_BLE("✅ Task module dependencies initialized\n");
     
+    // Initialize networking (non-blocking): WiFi state machine. WiFi only
+    // auto-connects when the user enabled startup. The web server is started
+    // lazily by the network task once the TCP/IP stack is up (WiFi connected or
+    // setup AP active) - starting it earlier would touch an uninitialized lwIP.
+    LOG_BLE("[STARTUP] Initializing WiFi + web interface...\n");
+    wifi_manager.init();
+
     // Initialize TaskManager with hardware and system interfaces
     LOG_BLE("[STARTUP] Initializing FreeRTOS Task Architecture...\n");
     bool task_init_success = task_manager.init(&hardware_manager, &state_machine, &profile_controller, 
@@ -138,8 +148,12 @@ void setup() {
     
     // Initialize remaining task modules that depend on TaskManager queues
     file_io_task.init(task_manager.get_file_io_queue());
-    
+
     LOG_BLE("✅ All task modules initialized\n");
+
+    // Bring up WiFi (if the user enabled autostart) only after all task stacks are
+    // allocated, so the network stack can never starve task creation of RAM.
+    wifi_manager.maybe_autostart();
 }
 
 void loop() {

@@ -134,7 +134,13 @@ public:
     
     void set_background_active(bool active);
     void refresh_auto_action_settings();
-    
+
+    // Apply runtime effects of settings that may have been changed from another
+    // task (e.g. the web interface). Polled via SettingsService::generation() in
+    // update(). Safe to call from the UI task only. Each effect is change-guarded
+    // to avoid visual churn from unrelated setting changes.
+    void apply_runtime_settings();
+
 
 private:
     void create_ui();
@@ -151,4 +157,9 @@ private:
         uint32_t last_auto_start_ms = 0;
         uint32_t last_auto_return_ms = 0;
     } auto_actions_;
+
+    // SettingsService change tracking for deferred runtime-apply (see apply_runtime_settings)
+    uint32_t last_applied_settings_generation_ = 0;
+    float applied_brightness_normal_ = -1.0f;
+    int applied_grind_mode_ = -1;
 };

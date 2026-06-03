@@ -23,6 +23,10 @@ public:
     void handle_diagnostics_reset();
     void handle_ble_toggle();
     void handle_ble_startup_toggle();
+    void handle_wifi_enable_toggle();
+    void handle_wifi_startup_toggle();
+    void handle_wifi_setup_ap();
+    void handle_wifi_forget();
     void handle_logging_toggle();
     void handle_grind_mode_swipe_toggle();
     void handle_grind_mode_radio_button();
@@ -44,6 +48,7 @@ public:
 private:
     UIManager* ui_manager_;
     lv_timer_t* motor_timer_{};
+    uint32_t last_status_update_ms_ = 0;  // Throttle status refresh so scrolling stays smooth
 
     void perform_factory_reset();
     void execute_purge_operation();

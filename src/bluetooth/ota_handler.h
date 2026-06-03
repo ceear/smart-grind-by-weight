@@ -144,4 +144,25 @@ public:
      * @return Expected build number if OTA failed, empty string if no failure or no expectation
      */
     String check_ota_failure_after_boot();
+
+    //--------------------------------------------------------------------------
+    // Web OTA (full firmware image uploaded over HTTP)
+    //--------------------------------------------------------------------------
+    // Writes a complete firmware .bin directly to the next OTA partition via
+    // esp_ota_ops. This bypasses the 2 MB `patch` staging partition (the full
+    // image is larger) and the disabled Arduino `Update` object (NO_GLOBAL_UPDATE).
+    // Reuses the same safety wrapping as BLE OTA: task suspend + watchdog reconfig.
+
+    bool begin_web_ota();                                    // Prepare next partition; suspend tasks
+    bool write_web_ota(const uint8_t* data, size_t len);     // Stream a chunk
+    bool end_web_ota();                                      // Finalize + set boot partition
+    void abort_web_ota();                                    // Cancel + resume tasks
+    bool is_web_ota_active() const { return web_ota_active; }
+    size_t get_web_ota_written() const { return web_ota_written; }
+
+private:
+    esp_ota_handle_t web_ota_handle = 0;
+    const esp_partition_t* web_ota_partition = nullptr;
+    bool web_ota_active = false;
+    size_t web_ota_written = 0;
 };

@@ -40,6 +40,7 @@ The Smart Grind-by-Weight is a user-friendly, touch interface-driven, highly acc
 - **Zero-shot learning**: Algorithm adapts instantly to any grind size, bean setting, humidity etc. without manual tuning
 - **Original timed run preserved** – there is a setting to enable the original Grind-By-Time mode
 - **BLE OTA updates** for firmware
+- **WiFi & web interface** for status and configuration from any browser, with web-based firmware updates ([details](docs/WIFI_WEB.md))
 - **Advanced analytics** using BLE data transfer and Python Streamlit reports
 - **For Eureka**: No permanent modifications needed - just swap the screen and add 3D printed parts
 

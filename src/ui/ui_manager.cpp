@@ -6,6 +6,7 @@
 #include "screens/calibration_screen.h"
 #include "../logging/grind_logging.h"
 #include "../controllers/grind_mode_traits.h"
+#include "../system/settings_service.h"
 #include <utility>
 // Static instance pointer for grind event callbacks
 UIManager* UIManager::instance = nullptr;
@@ -116,6 +117,13 @@ void UIManager::create_ui() {
 
 void UIManager::update() {
     if (!initialized) return;
+
+    // Apply any settings changed from another task (e.g. web interface). Cheap when
+    // nothing changed: only a generation counter comparison.
+    if (settings_service.generation() != last_applied_settings_generation_) {
+        last_applied_settings_generation_ = settings_service.generation();
+        apply_runtime_settings();
+    }
 
     // Update diagnostics controller
     if (diagnostics_controller_) {
@@ -369,6 +377,49 @@ void UIManager::refresh_auto_action_settings() {
     uint32_t now = millis();
     auto_actions_.last_auto_start_ms = now;
     auto_actions_.last_auto_return_ms = now;
+}
+
+void UIManager::apply_runtime_settings() {
+    // Always refresh auto-action flags (cheap, reads NVS). Covers web changes to
+    // auto_start / auto_return.
+    refresh_auto_action_settings();
+
+    // Brightness: only re-apply when the persisted value actually changed, so an
+    // unrelated setting change from the web doesn't flash the (possibly dimmed) screen.
+    float normal = settings_service.get_float("brightness_normal");
+    if (hardware_manager && normal != applied_brightness_normal_) {
+        applied_brightness_normal_ = normal;
+        hardware_manager->get_display()->set_brightness(normal);
+    }
+
+    // Grind mode: apply via the same path the on-device radio button uses so the
+    // result is identical regardless of which surface changed it.
+    int mode_index = settings_service.get_int("grind_mode");
+    if (profile_controller && mode_index != applied_grind_mode_) {
+        applied_grind_mode_ = mode_index;
+        GrindMode new_mode = (mode_index == static_cast<int>(GrindMode::TIME)) ? GrindMode::TIME
+                                                                               : GrindMode::WEIGHT;
+        if (profile_controller->get_grind_mode() != new_mode) {
+            profile_controller->set_grind_mode(new_mode);
+            current_mode = new_mode;
+            if (ready_controller_) {
+                ready_controller_->refresh_profiles();
+            }
+            edit_target = get_current_profile_target(*profile_controller, new_mode);
+            if (state_machine && state_machine->is_state(UIState::EDIT) && edit_controller_) {
+                edit_controller_->update_display();
+            }
+        }
+    }
+
+    // If the menu is currently visible, refresh its widgets so a web change is
+    // reflected live on the device screen.
+    if (state_machine && state_machine->is_state(UIState::MENU)) {
+        menu_screen.update_brightness_sliders();
+        menu_screen.update_grind_mode_toggles();
+        menu_screen.update_bluetooth_startup_toggle();
+        menu_screen.update_logging_toggle();
+    }
 }
 
 void UIManager::update_auto_actions() {

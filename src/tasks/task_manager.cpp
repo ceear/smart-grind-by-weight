@@ -8,6 +8,8 @@
 #include "../controllers/grind_controller.h"
 #include "../bluetooth/manager.h"
 #include "../ui/ui_manager.h"
+#include "../network/wifi_manager.h"
+#include "../network/web_server.h"
 #include "../hardware/WeightSensor.h"
 #include "../hardware/grinder.h"
 #include "../logging/grind_logging.h"
@@ -144,7 +146,12 @@ bool TaskManager::create_all_tasks() {
         LOG_BLE("ERROR: Failed to create file I/O task\n");
         return false;
     }
-    
+
+    if (!create_network_task()) {
+        LOG_BLE("ERROR: Failed to create network task\n");
+        return false;
+    }
+
     return true;
 }
 
@@ -254,6 +261,27 @@ bool TaskManager::create_file_io_task() {
     return true;
 }
 
+bool TaskManager::create_network_task() {
+    BaseType_t result = xTaskCreatePinnedToCore(
+        network_task_wrapper,
+        "Network",
+        NET_TASK_STACK_SIZE,
+        nullptr,
+        NET_TASK_PRIORITY,
+        &task_handles.network_task,
+        NET_TASK_CORE
+    );
+
+    if (result != pdPASS) {
+        LOG_BLE("ERROR: Failed to create network task\n");
+        return false;
+    }
+
+    LOG_BLE("✅ Network Task created (Core %d, Priority %d, %dHz)\n",
+            NET_TASK_CORE, NET_TASK_PRIORITY, 1000 / NET_TASK_INTERVAL_MS);
+    return true;
+}
+
 void TaskManager::suspend_hardware_tasks() {
     if (ota_suspended) return;
     
@@ -320,7 +348,12 @@ void TaskManager::delete_all_tasks() {
         vTaskDelete(task_handles.file_io_task);
         task_handles.file_io_task = nullptr;
     }
-    
+
+    if (task_handles.network_task) {
+        vTaskDelete(task_handles.network_task);
+        task_handles.network_task = nullptr;
+    }
+
     tasks_initialized = false;
 }
 
@@ -397,6 +430,14 @@ void TaskManager::file_io_task_wrapper(void* parameter) {
     if (instance) {
         instance->file_io_task_impl();
         instance->task_handles.file_io_task = nullptr;
+    }
+    vTaskDelete(nullptr);
+}
+
+void TaskManager::network_task_wrapper(void* parameter) {
+    if (instance) {
+        instance->network_task_impl();
+        instance->task_handles.network_task = nullptr;
     }
     vTaskDelete(nullptr);
 }
@@ -485,6 +526,28 @@ void TaskManager::file_io_task_impl() {
     file_io_task.task_impl();
 }
 
+void TaskManager::network_task_impl() {
+    TickType_t xLastWakeTime = xTaskGetTickCount();
+    const TickType_t xFrequency = pdMS_TO_TICKS(NET_TASK_INTERVAL_MS);
+
+    LOG_BLE("Network Task started on Core %d\n", xPortGetCoreID());
+
+    while (true) {
+        uint32_t start_time = millis();
+
+        // Service the non-blocking WiFi state machine (reconnect, AP timeout, scan)
+        // and the synchronous web server. Runs at low priority so a blocking request
+        // never stalls UI/BLE; grind/weight live on Core 0 and are unaffected.
+        wifi_manager.handle();
+        web_server.handle();
+
+        uint32_t end_time = millis();
+        record_task_timing(5, start_time, end_time); // Task index 5 for network
+
+        vTaskDelayUntil(&xLastWakeTime, xFrequency);
+    }
+}
+
 void TaskManager::record_task_timing(int task_index, uint32_t start_time, uint32_t end_time) {
     if (task_index < 0 || task_index >= 6) return;
     
@@ -504,7 +567,7 @@ void TaskManager::record_task_timing(int task_index, uint32_t start_time, uint32
 #if SYS_ENABLE_REALTIME_HEARTBEAT
     // Print task heartbeat every 10 seconds
     if (end_time - metrics.last_heartbeat_time >= SYS_REALTIME_HEARTBEAT_INTERVAL_MS) {
-        const char* task_names[] = {"WeightSampling", "GrindControl", "UIRender", "Bluetooth", "FileIO"};
+        const char* task_names[] = {"WeightSampling", "GrindControl", "UIRender", "Bluetooth", "FileIO", "Network"};
         print_task_heartbeat(task_index, task_names[task_index]);
         
         // Reset metrics

@@ -15,9 +15,11 @@ public:
 
 private:
     void update_ble_status_icon();
+    void update_wifi_status_icon();
     void update_warning_icon();
 
     UIManager* ui_manager_;
     lv_obj_t* ble_status_icon_ = nullptr;
+    lv_obj_t* wifi_status_icon_ = nullptr;
     lv_obj_t* warning_icon_ = nullptr;
 };

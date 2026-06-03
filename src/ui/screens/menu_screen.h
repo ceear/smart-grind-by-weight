@@ -14,6 +14,7 @@ private:
     lv_obj_t* menu;
     lv_obj_t* info_page;
     lv_obj_t* bluetooth_page;
+    lv_obj_t* wifi_page;
     lv_obj_t* display_page;
     lv_obj_t* grind_mode_page;
     lv_obj_t* data_page;
@@ -49,6 +50,16 @@ private:
     lv_obj_t* ble_status_label;
     lv_obj_t* ble_timer_label;
     lv_obj_t* logging_toggle;
+
+    // WiFi page elements
+    lv_obj_t* wifi_enable_toggle;
+    lv_obj_t* wifi_startup_toggle;
+    lv_obj_t* wifi_status_label;
+    lv_obj_t* wifi_ssid_label;
+    lv_obj_t* wifi_ip_label;
+    lv_obj_t* wifi_setup_button;
+    lv_obj_t* wifi_forget_button;
+
     lv_obj_t* brightness_normal_slider;
     lv_obj_t* brightness_screensaver_slider;
     lv_obj_t* brightness_normal_label;
@@ -109,6 +120,7 @@ public:
     void update_brightness_sliders();
     void update_bluetooth_startup_toggle();
     void update_logging_toggle();
+    void update_wifi_status();
     void update_grind_mode_toggles();
     void update_grinder_purge_amount_label(float amount_g);
     void update_grind_freshness_hours_label(float hours);
@@ -127,6 +139,8 @@ public:
     bool is_scale_page_active() const { return scale_active; }
     lv_obj_t* get_ble_toggle() const { return ble_toggle; }
     lv_obj_t* get_ble_startup_toggle() const { return ble_startup_toggle; }
+    lv_obj_t* get_wifi_enable_toggle() const { return wifi_enable_toggle; }
+    lv_obj_t* get_wifi_startup_toggle() const { return wifi_startup_toggle; }
     lv_obj_t* get_logging_toggle() const { return logging_toggle; }
     lv_obj_t* get_refresh_stats_button() const { return refresh_stats_button; }
     lv_obj_t* get_diag_reset_button() const { return diag_reset_button; }
@@ -144,6 +158,7 @@ private:
     void create_menu_ui();
     void create_info_page(lv_obj_t* parent);
     void create_bluetooth_page(lv_obj_t* parent);
+    void create_wifi_page(lv_obj_t* parent);
     void create_display_page(lv_obj_t* parent);
     void create_grind_mode_page(lv_obj_t* parent);
     void create_scale_page(lv_obj_t* parent);

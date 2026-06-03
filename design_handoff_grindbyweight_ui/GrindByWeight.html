@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GrindByWeight</title>
+<style>
+/* ===== tokens + theme (system aware, manual toggle) ===== */
+:root{
+  --bg:#f4f5f7;--surface:#fff;--text:#14161a;--muted:#6b7280;--line:#e7e9ee;
+  --field:#f1f3f6;--field-border:#e2e5ea;--track:#dfe3e9;
+  --accent:#0d96b8;--accent-press:#0b7f9c;--accent-fg:#fff;--accent-soft:rgba(13,150,184,.12);
+  --ok:#0f9d63;--warn:#b8741a;--danger:#d83a3a;
+  --shadow:0 1px 2px rgba(20,30,45,.05),0 8px 24px rgba(20,30,45,.06);--radius:16px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0d0e11;--surface:#17191d;--text:#f2f4f7;--muted:#9aa1ac;--line:#2a2e35;
+  --field:#121418;--field-border:#2c3139;--track:#2c3139;
+  --accent:#2bc0e0;--accent-press:#4dcde9;--accent-fg:#05131a;--accent-soft:rgba(43,192,224,.16);
+  --ok:#33d39a;--warn:#e0a64a;--danger:#f06a6a;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px rgba(0,0,0,.35);
+}}
+:root[data-theme=light]{--bg:#f4f5f7;--surface:#fff;--text:#14161a;--muted:#6b7280;--line:#e7e9ee;--field:#f1f3f6;--field-border:#e2e5ea;--track:#dfe3e9;--accent:#0d96b8;--accent-press:#0b7f9c;--accent-fg:#fff;--accent-soft:rgba(13,150,184,.12);--ok:#0f9d63;--warn:#b8741a;--danger:#d83a3a;--shadow:0 1px 2px rgba(20,30,45,.05),0 8px 24px rgba(20,30,45,.06)}
+:root[data-theme=dark]{--bg:#0d0e11;--surface:#17191d;--text:#f2f4f7;--muted:#9aa1ac;--line:#2a2e35;--field:#121418;--field-border:#2c3139;--track:#2c3139;--accent:#2bc0e0;--accent-press:#4dcde9;--accent-fg:#05131a;--accent-soft:rgba(43,192,224,.16);--ok:#33d39a;--warn:#e0a64a;--danger:#f06a6a;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px rgba(0,0,0,.35)}
+
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s;padding-bottom:86px}
+
+input[type=text],input[type=password],input[type=number],select{width:100%;font:inherit;color:var(--text);background:var(--field);border:1px solid var(--field-border);border-radius:11px;padding:12px 13px;transition:border-color .15s,box-shadow .15s}
+input::placeholder{color:var(--muted)}
+input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 51%,calc(100% - 13px) 51%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:34px;cursor:pointer}
+input[type=file]{width:100%;font:inherit;color:var(--muted);font-size:14px}
+input[type=file]::file-selector-button{font:inherit;font-weight:600;margin-right:12px;padding:9px 14px;border:1px solid var(--field-border);border-radius:10px;background:var(--field);color:var(--text);cursor:pointer}
+label{display:block}
+
+.btn{appearance:none;border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:600;cursor:pointer;color:var(--accent-fg);background:var(--accent);transition:background .15s,transform .05s;width:100%}
+.btn:hover{background:var(--accent-press)}.btn:active{transform:translateY(1px)}
+.btn--ghost{background:var(--field);color:var(--text);border:1px solid var(--field-border)}.btn--ghost:hover{background:var(--bg)}
+.btn--danger{background:transparent;color:var(--danger);border:1px solid var(--field-border)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}.btn-row .btn{flex:1 1 140px}
+
+.msg{font-size:13.5px;color:var(--muted);margin:10px 0 0;min-height:1.2em}
+.msg--ok{color:var(--ok);font-weight:600}.msg--warn{color:var(--warn);font-weight:600}
+
+.switch{position:relative;display:inline-flex;width:48px;height:29px;flex:none}
+.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:2}
+.switch .track{position:absolute;inset:0;background:var(--track);border-radius:999px;transition:background .2s}
+.switch .knob{position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .2s cubic-bezier(.3,1.3,.5,1)}
+.switch input:checked~.track{background:var(--accent)}
+.switch input:checked~.knob{transform:translateX(19px)}
+.switch input:focus-visible~.track{box-shadow:0 0 0 4px var(--accent-soft)}
+
+.range{position:relative;padding-top:34px}
+.range input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:24px;margin:0;background:transparent;cursor:pointer;--val-pct:0%}
+.range input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(to right,var(--accent) var(--val-pct),var(--track) var(--val-pct))}
+.range input[type=range]::-moz-range-track{height:6px;border-radius:999px;background:var(--track)}
+.range input[type=range]::-moz-range-progress{height:6px;border-radius:999px;background:var(--accent)}
+.range input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--surface);border:1px solid var(--field-border);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.range input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--surface);border:1px solid var(--field-border);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.range input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--accent-soft)}
+.bubble{position:absolute;top:0;left:0;transform:translateX(-50%);background:var(--accent);color:var(--accent-fg);font-size:12px;font-weight:700;padding:3px 9px;border-radius:8px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);border:4px solid transparent;border-top-color:var(--accent);border-bottom:0}
+
+.wifi-bars{display:inline-flex;align-items:flex-end;gap:3px;height:22px}
+.wifi-bars .bar{width:5px;border-radius:2px;background:var(--track);transition:background .2s}
+.wifi-bars .bar:nth-child(1){height:28%}.wifi-bars .bar:nth-child(2){height:50%}.wifi-bars .bar:nth-child(3){height:74%}.wifi-bars .bar:nth-child(4){height:100%}
+.wifi-bars .bar.on{background:var(--accent)}
+.wifi-bars[data-state=ap] .bar.on{background:var(--warn)}
+.wifi-bars[data-state=off] .bar.on{background:var(--danger)}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px;line-height:1}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill[data-state=on]{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.pill[data-state=off]{color:var(--danger);background:color-mix(in srgb,var(--danger) 13%,transparent)}
+.pill[data-state=ap]{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+
+.theme-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer;flex:none;transition:background .15s}
+.theme-btn:hover{background:var(--field)}
+.demo-note{font-size:12.5px;color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:10px;padding:8px 12px;margin:0 0 16px}
+
+/* ===== layout (bottom-bar navigation) ===== */
+.wrap{max-width:540px;margin:0 auto;padding:0 18px 30px}
+.topbar{position:sticky;top:0;z-index:5;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:22px 2px 16px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.topbar .brand{font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.topbar h1{margin:2px 0 0;font-size:27px;font-weight:700;letter-spacing:-.02em}
+.sec-label{font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:22px 16px 9px}
+.panel>.sec-label:first-child{margin-top:6px}
+.group{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.group+.group{margin-top:14px}
+.panel[hidden]{display:none}
+.row{position:relative;display:flex;align-items:center;gap:14px;padding:14px 16px}
+.row:not(:first-child)::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--line)}
+.row--stack{flex-direction:column;align-items:stretch;gap:11px}
+.rl{flex:1;min-width:0}.rt{font-size:16px;font-weight:500}.rd{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.row--stack .rt{font-weight:600}
+.hero{display:flex;align-items:center;gap:14px;padding:16px}
+.hero .wifi-bars{height:26px}.hero .info{flex:1;min-width:0}
+.hero .ssid{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .ip{font-size:13.5px;color:var(--muted);font-family:var(--mono);margin-top:2px}
+#statusList .kv{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px}
+#statusList .kv::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--line)}
+#statusList .k{color:var(--muted);font-size:14.5px}#statusList .v{font-size:14.5px;text-align:right;word-break:break-word}
+#statusList .v.mono{font-family:var(--mono);font-size:13.5px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair .cap{font-size:13px;color:var(--muted);margin-bottom:6px;display:block}
+.form-actions{margin-top:18px}.clear-row{margin-top:10px}.hint{font-size:13px;color:var(--muted);margin:10px 16px 0}
+.savebar{margin-top:20px}
+
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:2px;background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:9px 8px calc(9px + env(safe-area-inset-bottom))}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:3px 2px;color:var(--muted);font:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:color .15s}
+.tabbar button svg{width:24px;height:24px}
+.tabbar button.active{color:var(--accent)}
+.tabbar button .ico{display:grid;place-items:center;width:46px;height:30px;border-radius:999px;transition:background .15s}
+.tabbar button.active .ico{background:var(--accent-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <div class="brand">GrindByWeight</div>
+      <h1 id="navTitle">Status</h1>
+    </div>
+    <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle theme"></button>
+  </header>
+
+  <p id="demoNote" class="demo-note" hidden>Preview mode — showing sample data. On your grinder this reads live values.</p>
+
+  <div class="panels">
+    <!-- STATUS -->
+    <section class="panel" data-tab="status">
+      <div class="sec-label">Connection</div>
+      <div class="group">
+        <div class="hero">
+          <div class="wifi-bars" id="wifiIndicator"><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span></div>
+          <div class="info"><div class="ssid" id="wifiSsid">—</div><div class="ip" id="wifiSub"></div></div>
+          <span class="pill" id="statusPill" data-state="off">…</span>
+        </div>
+        <div id="statusList"><div class="kv"><span class="k">Status</span><span class="v">Loading…</span></div></div>
+      </div>
+    </section>
+
+    <!-- WIFI -->
+    <section class="panel" data-tab="wifi" hidden>
+      <div class="sec-label">Network</div>
+      <form method="post" action="/wifi">
+        <div class="group">
+          <div class="row row--stack"><span class="rt">SSID</span><input name="ssid" id="ssid" type="text" placeholder="Network name" required></div>
+          <div class="row row--stack"><span class="rt">Password</span><input name="password" type="password" autocomplete="current-password" placeholder="••••••••"></div>
+        </div>
+        <div class="form-actions"><button class="btn" type="submit">Save WiFi</button></div>
+      </form>
+      <form method="post" action="/wifi/clear" class="clear-row"><button class="btn btn--danger" type="submit">Clear WiFi</button></form>
+    </section>
+
+    <!-- GRINDING -->
+    <section class="panel" data-tab="grind" hidden>
+      <div class="sec-label">Grinding</div>
+      <div class="group">
+        <div class="row row--stack"><span class="rt">Grind mode</span><select id="grind_mode"><option value="0">Weight</option><option value="1">Time</option></select></div>
+        <div class="row row--stack"><span class="rt">Purge mode</span><select id="purge_mode"><option value="0">Keep purge grinds</option><option value="1">Remove purge grinds</option></select></div>
+        <div class="row row--stack"><span class="rt">Purge amount</span><div class="range"><input id="purge_amount_g" type="range" min="0.1" max="2.5" step="0.1"><output class="bubble" id="purge_amount_g_value"></output></div></div>
+        <div class="row row--stack"><span class="rt">Freshness</span><div class="range"><input id="freshness_hours" type="range" min="0.5" max="48" step="0.5"><output class="bubble" id="freshness_hours_value"></output></div></div>
+      </div>
+      <div class="sec-label">Basket detection</div>
+      <div class="group">
+        <div class="row"><div class="rl"><span class="rt">Auto single / double</span><span class="rd">Choose by basket weight</span></div><label class="switch"><input id="basket_detect" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
+        <div class="row row--stack">
+          <div class="pair">
+            <div><span class="cap">Single basket</span><input id="basket_single_g" type="number" min="0" max="1000" step="0.1"></div>
+            <div><span class="cap">Double basket</span><input id="basket_double_g" type="number" min="0" max="1000" step="0.1"></div>
+          </div>
+          <div class="btn-row"><button id="captureSingleBasket" type="button" class="btn btn--ghost">Capture single</button><button id="captureDoubleBasket" type="button" class="btn btn--ghost">Capture double</button></div>
+        </div>
+        <div class="row row--stack"><span class="rt">Tolerance</span><div class="range"><input id="basket_tolerance_g" type="range" min="1" max="30" step="1"><output class="bubble" id="basket_tolerance_g_value"></output></div></div>
+      </div>
+      <p id="basketMessage" class="hint"></p>
+    </section>
+
+    <!-- DISPLAY -->
+    <section class="panel" data-tab="display" hidden>
+      <div class="sec-label">Display</div>
+      <div class="group">
+        <div class="row row--stack"><span class="rt">Brightness</span><div class="range"><input id="brightness_normal" type="range" min="0.15" max="1" step="0.01"><output class="bubble" id="brightness_normal_value"></output></div></div>
+        <div class="row row--stack"><span class="rt">Screensaver brightness</span><div class="range"><input id="brightness_screensaver" type="range" min="0.15" max="1" step="0.01"><output class="bubble" id="brightness_screensaver_value"></output></div></div>
+        <div class="row"><div class="rl"><span class="rt">Screensaver on startup</span></div><label class="switch"><input id="screensaver_startup" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
+        <div class="row"><div class="rl"><span class="rt">Screensaver when dimmed</span></div><label class="switch"><input id="screensaver_sleep" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
+      </div>
+      <div class="sec-label">Screensaver image</div>
+      <div class="group">
+        <div class="row row--stack">
+          <input id="screensaverFile" type="file" accept="image/*">
+          <div class="btn-row"><button id="uploadScreensaver" type="button" class="btn">Upload image</button><button id="clearScreensaver" type="button" class="btn btn--ghost">Clear image</button></div>
+          <p id="imageMessage" class="msg">Images are resized to the device display before upload.</p>
+          <p id="screensaverState" class="msg"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SYSTEM -->
+    <section class="panel" data-tab="system" hidden>
+      <div class="sec-label">Behaviour</div>
+      <div class="group">
+        <div class="row"><div class="rl"><span class="rt">Start WiFi on boot</span></div><label class="switch"><input id="wifi_startup" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
+        <div class="row"><div class="rl"><span class="rt">Swipe mode switching</span></div><label class="switch"><input id="swipe_enabled" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
+        <div class="row"><div class="rl"><span class="rt">Start on cup</span><span class="rd">Begin grinding when a cup is placed</span></div><label class="switch"><input id="auto_start" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
+        <div class="row"><div class="rl"><span class="rt">Return on cup removal</span></div><label class="switch"><input id="auto_return" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
+        <div class="row"><div class="rl"><span class="rt">Grind logging</span></div><label class="switch"><input id="logging_enabled" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
+      </div>
+      <div class="sec-label">Firmware update</div>
+      <form method="post" action="/ota" enctype="multipart/form-data">
+        <div class="group"><div class="row row--stack"><input type="file" name="firmware" accept=".bin" required><button class="btn" type="submit">Upload firmware</button></div></div>
+      </form>
+    </section>
+
+    <!-- SAVE (device settings) -->
+    <form id="settingsForm" class="savebar">
+      <button class="btn" type="submit">Save settings</button>
+      <p id="settingsMessage" class="hint" style="text-align:center;margin-left:0"></p>
+    </form>
+  </div>
+</div>
+
+<nav class="tabbar">
+  <button type="button" data-nav="status"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3.4l2.1-6 3.7 13 2.3-7H21"/></svg></span><span>Status</span></button>
+  <button type="button" data-nav="wifi"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.3a13 13 0 0 1 16 0"/><path d="M7 14.6a8 8 0 0 1 10 0"/><path d="M10 17.9a3.5 3.5 0 0 1 4 0"/><circle cx="12" cy="20.4" r=".6" fill="currentColor"/></svg></span><span>WiFi</span></button>
+  <button type="button" data-nav="grind"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="9" cy="8" r="2.6" fill="var(--surface)"/><circle cx="15" cy="16" r="2.6" fill="var(--surface)"/></svg></span><span>Grinding</span></button>
+  <button type="button" data-nav="display"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.4M12 19v2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M2.6 12h2.4M19 12h2.4M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></svg></span><span>Display</span></button>
+  <button type="button" data-nav="system"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.1 5.1l2.1 2.1M16.8 16.8l2.1 2.1M18.9 5.1l-2.1 2.1M7.2 16.8l-2.1 2.1"/></svg></span><span>System</span></button>
+</nav>
+
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var W=280,H=456;
+
+/* ---- preview demo fallback (safe to DELETE for production; only fires if /api is unreachable) ---- */
+window.DEMO=false;
+var MOCK_STATUS={status:"Connected",mode:"Station",ssid:"BeanThere 5G",ip:"192.168.1.84",host_url:"grindbyweight.local",mac:"A4:CF:12:9B:3E:77",connected:true,rssi_dbm:-58,ota_active:false,ota_url:"",ota_progress:0,build:"1421",version:"2.3.0",setup_ap:false};
+var MOCK_SETTINGS={settings:{wifi_startup:true,logging_enabled:true,swipe_enabled:false,auto_start:true,auto_return:true,basket_detect:true,basket_single_g:7.5,basket_double_g:14,basket_tolerance_g:6,basket_configured:true,screensaver_startup:true,screensaver_sleep:false,grind_mode_index:0,purge_mode_index:1,purge_amount_g:.6,freshness_hours:12,brightness_normal:.8,brightness_screensaver:.3,screensaver_image:true,screensaver_image_bytes:255360}};
+
+function pct(v){return Math.round(Number(v)*100)+"%"}
+function setMsg(id,text,kind){var el=$(id);if(!el)return;el.textContent=text;el.className="msg"+(kind?" msg--"+kind:"")}
+function json(path,opts){return fetch(path,opts).then(function(r){return r.text().then(function(t){var d={};try{d=t?JSON.parse(t):{}}catch(e){throw new Error(t||r.statusText)}if(!r.ok)throw new Error(d.error||t||r.statusText);return d})})}
+
+function wifiLevel(s){if(!s.connected)return 0;var r=Number(s.rssi_dbm);if(r>=-55)return 4;if(r>=-65)return 3;if(r>=-73)return 2;return 1}
+function renderStatus(s){
+  var state=s.setup_ap?"ap":(s.connected?"on":"off");
+  var pill=$("statusPill");if(pill){pill.textContent=s.setup_ap?"Setup mode":(s.connected?"Connected":(s.status||"Offline"));pill.dataset.state=state}
+  if($("wifiSsid"))$("wifiSsid").textContent=s.connected?(s.ssid||"—"):(s.setup_ap?"GrindByWeight-Setup":"Not connected");
+  if($("wifiSub"))$("wifiSub").textContent=s.connected?(s.ip||""):(s.setup_ap?"Join to configure WiFi":"Enter network details below");
+  var lvl=s.setup_ap?2:wifiLevel(s),ind=$("wifiIndicator");
+  if(ind){ind.dataset.state=state;var bars=ind.querySelectorAll(".bar");for(var i=0;i<bars.length;i++)bars[i].classList.toggle("on",i<lvl)}
+  var rows=[["State",s.status],["Mode",s.mode],["SSID",s.ssid||"—"],["IP address",s.ip||"—","mono"],["Host",s.host_url||"—","mono"],["MAC",s.mac||"—","mono"],["Signal",s.connected?(s.rssi_dbm+" dBm"):"—","mono"],["OTA",s.ota_active?(s.ota_progress+"%"):(s.ota_url||"—")],["Build","#"+s.build,"mono"],["Version",s.version,"mono"]];
+  var list=$("statusList");if(list)list.innerHTML=rows.map(function(r){return '<div class="kv"><span class="k">'+r[0]+'</span><span class="v'+(r[2]?" "+r[2]:"")+'">'+r[1]+'</span></div>'}).join("");
+  if($("ssid"))$("ssid").value=s.setup_ap?"":(s.ssid||"");
+}
+
+function syncRange(el){
+  var min=+el.min,max=+el.max,val=+el.value,p=max>min?(val-min)/(max-min):0;
+  el.style.setProperty("--val-pct",(p*100)+"%");
+  var out=$(el.id+"_value");
+  if(out){var w=el.getBoundingClientRect().width;if(w){out.style.left=(p*(w-22)+11)+"px"}}
+}
+function bindRange(id,fmt){var el=$(id),out=$(id+"_value");if(!el)return;var upd=function(){if(out)out.textContent=fmt(el.value);syncRange(el)};el.addEventListener("input",upd);upd()}
+var RANGES={purge_amount_g:function(v){return Number(v).toFixed(1)+"g"},freshness_hours:function(v){return Number(v).toFixed(1)+"h"},brightness_normal:pct,brightness_screensaver:pct,basket_tolerance_g:function(v){return "±"+Number(v).toFixed(0)+"g"}};
+function syncAllRanges(){for(var id in RANGES){var el=$(id);if(el)syncRange(el)}}
+
+function renderSettings(x){
+  var s=x.settings||x,i,a=["wifi_startup","logging_enabled","swipe_enabled","auto_start","auto_return","basket_detect","screensaver_startup","screensaver_sleep"];
+  for(i=0;i<a.length;i++)if($(a[i]))$(a[i]).checked=!!s[a[i]];
+  if($("basket_single_g"))$("basket_single_g").value=Number(s.basket_single_g||0).toFixed(1);
+  if($("basket_double_g"))$("basket_double_g").value=Number(s.basket_double_g||0).toFixed(1);
+  if($("basket_tolerance_g"))$("basket_tolerance_g").value=s.basket_tolerance_g;
+  if($("grind_mode"))$("grind_mode").value=String(s.grind_mode_index);
+  if($("purge_mode"))$("purge_mode").value=String(s.purge_mode_index);
+  if($("purge_amount_g"))$("purge_amount_g").value=s.purge_amount_g;
+  if($("freshness_hours"))$("freshness_hours").value=s.freshness_hours;
+  if($("brightness_normal"))$("brightness_normal").value=s.brightness_normal;
+  if($("brightness_screensaver"))$("brightness_screensaver").value=s.brightness_screensaver;
+  for(var id in RANGES){var el=$(id);if(el)el.dispatchEvent(new Event("input"))}
+  if($("basketMessage"))$("basketMessage").textContent=s.basket_configured?"Basket detection configured":"Capture or enter both basket weights";
+  if($("screensaverState"))$("screensaverState").textContent=s.screensaver_image?("Image stored · "+Number(s.screensaver_image_bytes).toLocaleString()+" bytes"):"No screensaver image stored";
+}
+function settingsPayload(){
+  var p=new URLSearchParams(),i,a=["wifi_startup","logging_enabled","swipe_enabled","auto_start","auto_return","basket_detect","screensaver_startup","screensaver_sleep"],b=["grind_mode","purge_mode","purge_amount_g","freshness_hours","brightness_normal","brightness_screensaver","basket_single_g","basket_double_g","basket_tolerance_g"];
+  for(i=0;i<a.length;i++)p.set(a[i],$(a[i]).checked?"1":"0");
+  for(i=0;i<b.length;i++)p.set(b[i],$(b[i]).value);
+  return p;
+}
+
+function loadStatus(){return json("/api/status").then(renderStatus).catch(function(){window.DEMO=true;renderStatus(MOCK_STATUS)})}
+function loadSettings(){return json("/api/settings").then(renderSettings).catch(function(){window.DEMO=true;renderSettings(MOCK_SETTINGS)})}
+function load(){return loadStatus().then(loadSettings).then(function(){if(window.DEMO){var d=$("demoNote");if(d)d.hidden=false}})}
+
+function imageToRgb565(file){
+  return new Promise(function(res,rej){
+    var img=new Image(),url=URL.createObjectURL(file);
+    img.onload=function(){
+      var c=document.createElement("canvas");c.width=W;c.height=H;var ctx=c.getContext("2d");
+      ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
+      var sc=Math.max(W/img.width,H/img.height),dw=img.width*sc,dh=img.height*sc;
+      ctx.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);URL.revokeObjectURL(url);
+      var src=ctx.getImageData(0,0,W,H).data,out=new Uint8Array(W*H*2);
+      for(var i=0,j=0;i<src.length;i+=4,j+=2){var v=((src[i]&248)<<8)|((src[i+1]&252)<<3)|(src[i+2]>>3);out[j]=v&255;out[j+1]=v>>8}
+      res(out);
+    };
+    img.onerror=rej;img.src=url;
+  });
+}
+
+/* ---- theme ---- */
+var sunSvg='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.5M12 19v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M2.5 12h2.5M19 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>';
+var moonSvg='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5Z"/></svg>';
+function isDark(){var t=document.documentElement.dataset.theme;if(t==="dark")return true;if(t==="light")return false;return matchMedia("(prefers-color-scheme: dark)").matches}
+function updateThemeIcon(){var b=$("themeToggle");if(!b)return;b.innerHTML=isDark()?sunSvg:moonSvg;b.setAttribute("aria-label",isDark()?"Switch to light mode":"Switch to dark mode")}
+function initTheme(){
+  var saved;try{saved=localStorage.getItem("gbw-theme")}catch(e){}
+  if(saved==="light"||saved==="dark")document.documentElement.dataset.theme=saved;
+  updateThemeIcon();
+  var b=$("themeToggle");
+  if(b)b.addEventListener("click",function(){var next=isDark()?"light":"dark";document.documentElement.dataset.theme=next;try{localStorage.setItem("gbw-theme",next)}catch(e){}updateThemeIcon();syncAllRanges()});
+}
+
+/* ---- tab navigation ---- */
+function initNav(){
+  var TABS=["status","wifi","grind","display","system"],SETTINGS=["grind","display","system"];
+  var TITLES={status:"Status",wifi:"WiFi network",grind:"Grinding",display:"Display",system:"System"};
+  function activate(name){
+    if(TABS.indexOf(name)<0)name="status";
+    var p=document.querySelectorAll(".panel"),i;
+    for(i=0;i<p.length;i++)p[i].hidden=p[i].dataset.tab!==name;
+    var n=document.querySelectorAll("[data-nav]");
+    for(i=0;i<n.length;i++)n[i].classList.toggle("active",n[i].dataset.nav===name);
+    var sb=$("settingsForm");if(sb)sb.style.display=SETTINGS.indexOf(name)>=0?"":"none";
+    var t=$("navTitle");if(t)t.textContent=TITLES[name];
+    syncAllRanges();
+    try{localStorage.setItem("gbw-tab",name)}catch(e){}
+    window.scrollTo(0,0);
+  }
+  var n=document.querySelectorAll("[data-nav]"),i;
+  for(i=0;i<n.length;i++)(function(b){b.addEventListener("click",function(){activate(b.dataset.nav)})})(n[i]);
+  var saved;try{saved=localStorage.getItem("gbw-tab")}catch(e){}
+  activate(saved||"status");
+}
+
+function init(){
+  initTheme();
+  initNav();
+  for(var id in RANGES)bindRange(id,RANGES[id]);
+  window.addEventListener("resize",syncAllRanges);
+
+  var form=$("settingsForm");
+  if(form)form.addEventListener("submit",function(e){
+    e.preventDefault();setMsg("settingsMessage","Saving…");
+    json("/api/settings",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:settingsPayload()})
+      .then(function(){setMsg("settingsMessage","Settings saved","ok");load()})
+      .catch(function(err){if(window.DEMO)setMsg("settingsMessage","Settings saved (demo)","ok");else setMsg("settingsMessage",err.message,"warn")});
+  });
+
+  function captureBasket(kind){
+    setMsg("basketMessage","Capturing "+kind+" basket…");
+    json("/api/basket/capture/"+kind,{method:"POST"}).then(function(data){
+      renderSettings(data);var s=data.settings||data,key=kind==="single"?"basket_single_g":"basket_double_g";
+      setMsg("basketMessage","Captured "+kind+": "+Number(s[key]||0).toFixed(1)+"g","ok");
+    }).catch(function(err){
+      if(window.DEMO){var v=kind==="single"?6.8+Math.random()*1.4:13.4+Math.random()*1.6,el=$(kind==="single"?"basket_single_g":"basket_double_g");if(el)el.value=v.toFixed(1);setMsg("basketMessage","Captured "+kind+": "+v.toFixed(1)+"g (demo)","ok")}
+      else setMsg("basketMessage",err.message,"warn");
+    });
+  }
+  if($("captureSingleBasket"))$("captureSingleBasket").addEventListener("click",function(){captureBasket("single")});
+  if($("captureDoubleBasket"))$("captureDoubleBasket").addEventListener("click",function(){captureBasket("double")});
+
+  if($("uploadScreensaver"))$("uploadScreensaver").addEventListener("click",function(){
+    var f=$("screensaverFile").files[0];if(!f){setMsg("imageMessage","Choose an image first","warn");return}
+    setMsg("imageMessage","Converting image…");
+    imageToRgb565(f).then(function(raw){
+      var fd=new FormData();fd.append("image",new Blob([raw],{type:"application/octet-stream"}),"screensaver.rgb565");
+      setMsg("imageMessage","Uploading…");
+      return json("/api/screensaver",{method:"POST",body:fd});
+    }).then(function(){setMsg("imageMessage","Screensaver image saved","ok");load()})
+      .catch(function(e){if(window.DEMO)setMsg("imageMessage","Screensaver image saved (demo)","ok");else setMsg("imageMessage",e.message,"warn")});
+  });
+  if($("clearScreensaver"))$("clearScreensaver").addEventListener("click",function(){
+    json("/api/screensaver/clear",{method:"POST"}).then(function(){setMsg("imageMessage","Screensaver image cleared","ok");load()})
+      .catch(function(e){if(window.DEMO)setMsg("imageMessage","Screensaver image cleared (demo)","ok");else setMsg("imageMessage",e.message,"warn")});
+  });
+
+  load();
+  setInterval(function(){if(!window.DEMO)loadStatus()},5000);
+}
+
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+</script>
+</body>
+</html>

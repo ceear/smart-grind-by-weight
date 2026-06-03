@@ -13,6 +13,8 @@
 #include "../../logging/grind_logging.h"
 #include "../../system/diagnostics_controller.h"
 #include "../../system/statistics_manager.h"
+#include "../../system/settings_service.h"
+#include "../../network/wifi_manager.h"
 #include "../components/blocking_overlay.h"
 #include "../components/ui_operations.h"
 #include "../event_bridge_lvgl.h"
@@ -43,6 +45,10 @@ void MenuUIController::register_events() {
 
     EventBridgeLVGL::register_handler(ET::BLE_TOGGLE, [this](lv_event_t*) { handle_ble_toggle(); });
     EventBridgeLVGL::register_handler(ET::BLE_STARTUP_TOGGLE, [this](lv_event_t*) { handle_ble_startup_toggle(); });
+    EventBridgeLVGL::register_handler(ET::WIFI_TOGGLE, [this](lv_event_t*) { handle_wifi_enable_toggle(); });
+    EventBridgeLVGL::register_handler(ET::WIFI_STARTUP_TOGGLE, [this](lv_event_t*) { handle_wifi_startup_toggle(); });
+    EventBridgeLVGL::register_handler(ET::WIFI_SETUP_AP, [this](lv_event_t*) { handle_wifi_setup_ap(); });
+    EventBridgeLVGL::register_handler(ET::WIFI_FORGET, [this](lv_event_t*) { handle_wifi_forget(); });
     EventBridgeLVGL::register_handler(ET::LOGGING_TOGGLE, [this](lv_event_t*) { handle_logging_toggle(); });
 
     EventBridgeLVGL::register_handler(ET::GRIND_MODE_SWIPE_TOGGLE, [this](lv_event_t*) { handle_grind_mode_swipe_toggle(); });
@@ -71,17 +77,27 @@ void MenuUIController::update() {
     }
 
     WeightSensor* sensor = ui_manager_->hardware_manager->get_weight_sensor();
-    unsigned long uptime_ms = millis();
-    size_t free_heap = ESP.getFreeHeap();
 
-    ui_manager_->menu_screen.update_info(sensor, uptime_ms, free_heap);
-    ui_manager_->menu_screen.update_diagnostics(sensor);
-    ui_manager_->menu_screen.update_ble_status();
-
+    // The scale page shows a live weight readout and must stay responsive; it does not
+    // scroll, so update it every cycle.
     if (ui_manager_->menu_screen.is_scale_page_active()) {
         float display_weight = sensor ? sensor->get_display_weight() : 0.0f;
         ui_manager_->menu_screen.update_scale_weight(display_weight);
     }
+
+    // Status readouts (info/diagnostics/BLE/WiFi) don't need 60 Hz. Throttling them to
+    // ~4 Hz keeps the render task free during list scrolling (no per-frame work/NVS),
+    // which removes the scroll "wobble" in the settings menu.
+    uint32_t now = millis();
+    if (now - last_status_update_ms_ < 250) {
+        return;
+    }
+    last_status_update_ms_ = now;
+
+    ui_manager_->menu_screen.update_info(sensor, now, ESP.getFreeHeap());
+    ui_manager_->menu_screen.update_diagnostics(sensor);
+    ui_manager_->menu_screen.update_ble_status();
+    ui_manager_->menu_screen.update_wifi_status();
 }
 
 void MenuUIController::handle_calibrate() {
@@ -278,12 +294,49 @@ void MenuUIController::handle_ble_startup_toggle() {
 
     bool startup_enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
 
-    Preferences prefs;
-    prefs.begin("bluetooth", false);
-    prefs.putBool("startup", startup_enabled);
-    prefs.end();
+    settings_service.set_bool("ble_startup", startup_enabled);
 
     LOG_DEBUG_PRINTLN(startup_enabled ? "Bluetooth startup enabled" : "Bluetooth startup disabled");
+}
+
+void MenuUIController::handle_wifi_enable_toggle() {
+    if (!ui_manager_) return;
+    auto* toggle = ui_manager_->menu_screen.get_wifi_enable_toggle();
+    if (!toggle) return;
+
+    bool enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
+    settings_service.set_bool("wifi_enabled", enabled);
+    if (enabled) {
+        wifi_manager.enable();
+    } else {
+        wifi_manager.disable();
+    }
+    ui_manager_->menu_screen.update_wifi_status();
+    LOG_DEBUG_PRINTLN(enabled ? "WiFi enabled" : "WiFi disabled");
+}
+
+void MenuUIController::handle_wifi_startup_toggle() {
+    if (!ui_manager_) return;
+    auto* toggle = ui_manager_->menu_screen.get_wifi_startup_toggle();
+    if (!toggle) return;
+
+    bool enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
+    settings_service.set_bool("wifi_startup", enabled);
+    LOG_DEBUG_PRINTLN(enabled ? "WiFi startup enabled" : "WiFi startup disabled");
+}
+
+void MenuUIController::handle_wifi_setup_ap() {
+    if (!ui_manager_) return;
+    wifi_manager.start_setup_ap();
+    ui_manager_->menu_screen.update_wifi_status();
+    LOG_DEBUG_PRINTLN("WiFi setup AP started");
+}
+
+void MenuUIController::handle_wifi_forget() {
+    if (!ui_manager_) return;
+    wifi_manager.clear_credentials();
+    ui_manager_->menu_screen.update_wifi_status();
+    LOG_DEBUG_PRINTLN("WiFi credentials cleared");
 }
 
 void MenuUIController::handle_logging_toggle() {
@@ -294,10 +347,7 @@ void MenuUIController::handle_logging_toggle() {
 
     bool logging_enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
 
-    Preferences prefs;
-    prefs.begin("logging", false);
-    prefs.putBool("enabled", logging_enabled);
-    prefs.end();
+    settings_service.set_bool("logging_enabled", logging_enabled);
 
     LOG_DEBUG_PRINTLN(logging_enabled ? "Logging enabled" : "Logging disabled");
 }
@@ -310,10 +360,7 @@ void MenuUIController::handle_grind_mode_swipe_toggle() {
 
     bool swipe_enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
 
-    Preferences prefs;
-    prefs.begin("swipe", false);
-    prefs.putBool("enabled", swipe_enabled);
-    prefs.end();
+    settings_service.set_bool("swipe_enabled", swipe_enabled);
 
     LOG_DEBUG_PRINTLN(swipe_enabled ? "Grind mode swipe gestures enabled" : "Grind mode swipe gestures disabled");
 }
@@ -351,10 +398,7 @@ void MenuUIController::handle_auto_start_toggle() {
 
     bool enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
 
-    Preferences prefs;
-    prefs.begin("autogrind", false);
-    prefs.putBool("auto_start", enabled);
-    prefs.end();
+    settings_service.set_bool("auto_start", enabled);
 
     if (ui_manager_) {
         ui_manager_->refresh_auto_action_settings();
@@ -371,10 +415,7 @@ void MenuUIController::handle_auto_return_toggle() {
 
     bool enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
 
-    Preferences prefs;
-    prefs.begin("autogrind", false);
-    prefs.putBool("auto_return", enabled);
-    prefs.end();
+    settings_service.set_bool("auto_return", enabled);
 
     if (ui_manager_) {
         ui_manager_->refresh_auto_action_settings();
@@ -391,11 +432,7 @@ void MenuUIController::handle_grinder_purge_mode_radio_button() {
 
     int selected_index = radio_button_group_get_selection(radio_group);
 
-    auto* hardware = ui_manager_->get_hardware_manager();
-    Preferences* prefs = hardware ? hardware->get_preferences() : nullptr;
-    if (prefs) {
-        prefs->putInt(GrindController::PREF_KEY_GRINDER_MODE, selected_index);
-    }
+    settings_service.set_int("purge_mode", selected_index);
 
     LOG_DEBUG_PRINTLN(selected_index == 0 ? "Grinder purge mode: Prime (keep coffee)" : "Grinder purge mode: Purge (discard grinds)");
 }
@@ -431,11 +468,7 @@ void MenuUIController::handle_grinder_purge_amount_slider_released() {
         lv_slider_set_value(slider, static_cast<int>(GRIND_PURGE_AMOUNT_MAX_G * MenuScreen::kPurgeSliderScale + 0.5f), LV_ANIM_OFF);
     }
 
-    auto* hardware = ui_manager_->get_hardware_manager();
-    Preferences* prefs = hardware ? hardware->get_preferences() : nullptr;
-    if (prefs) {
-        prefs->putFloat(GrindController::PREF_KEY_GRINDER_AMOUNT_G, amount_g);
-    }
+    settings_service.set_float("purge_amount_g", amount_g);
 
     LOG_DEBUG_PRINT("Grinder purge amount set to: ");
     LOG_DEBUG_PRINT(amount_g);
@@ -474,11 +507,7 @@ void MenuUIController::handle_grind_freshness_hours_slider_released() {
     if (slider_index > 8) slider_index = 8;
     float hours = freshness_steps[slider_index];
 
-    auto* hardware = ui_manager_->get_hardware_manager();
-    Preferences* prefs = hardware ? hardware->get_preferences() : nullptr;
-    if (prefs) {
-        prefs->putFloat(GrindController::PREF_KEY_GRIND_FRESHNESS_HOURS, hours);
-    }
+    settings_service.set_float("freshness_hours", hours);
 
     LOG_DEBUG_PRINT("Grind freshness hours set to: ");
     LOG_DEBUG_PRINT(hours);
@@ -516,10 +545,7 @@ void MenuUIController::handle_brightness_normal_slider_released() {
     }
     float brightness = brightness_percent / 100.0f;
 
-    Preferences prefs;
-    prefs.begin("brightness", false);
-    prefs.putFloat("normal", brightness);
-    prefs.end();
+    settings_service.set_float("brightness_normal", brightness);
 }
 
 void MenuUIController::handle_brightness_screensaver_slider() {
@@ -551,10 +577,7 @@ void MenuUIController::handle_brightness_screensaver_slider_released() {
     }
     float brightness = brightness_percent / 100.0f;
 
-    Preferences prefs;
-    prefs.begin("brightness", false);
-    prefs.putFloat("screensaver", brightness);
-    prefs.end();
+    settings_service.set_float("brightness_screensaver", brightness);
 
     float normal = get_normal_brightness();
     ui_manager_->get_hardware_manager()->get_display()->set_brightness(normal);

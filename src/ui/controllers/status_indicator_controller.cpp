@@ -2,6 +2,7 @@
 
 #include "../../config/constants.h"
 #include "../../system/diagnostics_controller.h"
+#include "../../network/wifi_manager.h"
 #include "../ui_manager.h"
 
 StatusIndicatorController::StatusIndicatorController(UIManager* manager)
@@ -25,22 +26,50 @@ void StatusIndicatorController::build() {
     lv_obj_add_flag(ble_status_icon_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(ble_status_icon_, LV_OBJ_FLAG_CLICKABLE);
 
-    // Create warning icon (left of BLE icon)
+    // Create WiFi status icon (left of the BLE icon)
+    wifi_status_icon_ = lv_label_create(lv_scr_act());
+    lv_label_set_text(wifi_status_icon_, LV_SYMBOL_WIFI);
+    lv_obj_set_style_text_font(wifi_status_icon_, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(wifi_status_icon_, lv_color_hex(THEME_COLOR_SUCCESS), 0);
+    lv_obj_align(wifi_status_icon_, LV_ALIGN_TOP_RIGHT, -45, 10);
+    lv_obj_add_flag(wifi_status_icon_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(wifi_status_icon_, LV_OBJ_FLAG_CLICKABLE);
+
+    // Create warning icon (left of the WiFi icon)
     warning_icon_ = lv_label_create(lv_scr_act());
     lv_label_set_text(warning_icon_, LV_SYMBOL_WARNING);
     lv_obj_set_style_text_font(warning_icon_, &lv_font_montserrat_24, 0);
     lv_obj_set_style_text_color(warning_icon_, lv_color_hex(THEME_COLOR_WARNING), 0);
-    lv_obj_align(warning_icon_, LV_ALIGN_TOP_RIGHT, -45, 10);
+    lv_obj_align(warning_icon_, LV_ALIGN_TOP_RIGHT, -80, 10);
     lv_obj_add_flag(warning_icon_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(warning_icon_, LV_OBJ_FLAG_CLICKABLE);
 
     update_ble_status_icon();
+    update_wifi_status_icon();
     update_warning_icon();
 }
 
 void StatusIndicatorController::update() {
     update_ble_status_icon();
+    update_wifi_status_icon();
     update_warning_icon();
+}
+
+void StatusIndicatorController::update_wifi_status_icon() {
+    if (!wifi_status_icon_) {
+        return;
+    }
+    // Green when connected as a station, orange in setup-AP mode, hidden otherwise
+    // (off / connecting / disconnected).
+    if (wifi_manager.is_connected()) {
+        lv_obj_set_style_text_color(wifi_status_icon_, lv_color_hex(THEME_COLOR_SUCCESS), 0);
+        lv_obj_clear_flag(wifi_status_icon_, LV_OBJ_FLAG_HIDDEN);
+    } else if (wifi_manager.is_setup_ap()) {
+        lv_obj_set_style_text_color(wifi_status_icon_, lv_color_hex(THEME_COLOR_WARNING), 0);
+        lv_obj_clear_flag(wifi_status_icon_, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(wifi_status_icon_, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 void StatusIndicatorController::update_ble_status_icon() {

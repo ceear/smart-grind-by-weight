@@ -355,6 +355,100 @@ bool OTAHandler::finalize_update() {
     return true;
 }
 
+bool OTAHandler::begin_web_ota() {
+    if (ota_in_progress || web_ota_active) {
+        LOG_BLE("OTA(web): Update already in progress\n");
+        return false;
+    }
+
+    web_ota_partition = esp_ota_get_next_update_partition(NULL);
+    if (!web_ota_partition) {
+        LOG_BLE("OTA(web): No valid update partition\n");
+        return false;
+    }
+
+    // Extend the task watchdog and suspend the real-time tasks, mirroring BLE OTA so
+    // flash writes can't trip the watchdog or fight the grind/weight loops.
+    esp_task_wdt_config_t wdt_config = {
+        .timeout_ms = 1800000,
+        .idle_core_mask = (1 << 0) | (1 << 1),
+        .trigger_panic = true,
+    };
+    esp_task_wdt_reconfigure(&wdt_config);
+    task_manager.suspend_hardware_tasks();
+
+    // OTA_SIZE_UNKNOWN: the HTTP upload size isn't known up front; this erases the
+    // whole destination partition and accepts a stream of unknown length.
+    esp_err_t err = esp_ota_begin(web_ota_partition, OTA_SIZE_UNKNOWN, &web_ota_handle);
+    if (err != ESP_OK) {
+        LOG_BLE("OTA(web): esp_ota_begin failed (%d)\n", err);
+        task_manager.resume_hardware_tasks();
+        return false;
+    }
+
+    web_ota_active = true;
+    web_ota_written = 0;
+    ota_in_progress = true;   // Block concurrent BLE OTA; main loop keeps tasks suspended
+    current_status = BLE_OTA_RECEIVING;
+    LOG_BLE("OTA(web): Started, writing to partition '%s'\n", web_ota_partition->label);
+    return true;
+}
+
+bool OTAHandler::write_web_ota(const uint8_t* data, size_t len) {
+    if (!web_ota_active) return false;
+    esp_err_t err = esp_ota_write(web_ota_handle, data, len);
+    if (err != ESP_OK) {
+        LOG_BLE("OTA(web): esp_ota_write failed (%d) at %u bytes\n", err, (unsigned)web_ota_written);
+        abort_web_ota();
+        current_status = BLE_OTA_ERROR;
+        return false;
+    }
+    web_ota_written += len;
+    return true;
+}
+
+bool OTAHandler::end_web_ota() {
+    if (!web_ota_active) return false;
+
+    esp_err_t err = esp_ota_end(web_ota_handle);
+    if (err != ESP_OK) {
+        LOG_BLE("OTA(web): esp_ota_end failed (%d) - image invalid\n", err);
+        web_ota_active = false;
+        ota_in_progress = false;
+        current_status = BLE_OTA_ERROR;
+        task_manager.resume_hardware_tasks();
+        return false;
+    }
+
+    err = esp_ota_set_boot_partition(web_ota_partition);
+    if (err != ESP_OK) {
+        LOG_BLE("OTA(web): set_boot_partition failed (%d)\n", err);
+        web_ota_active = false;
+        ota_in_progress = false;
+        current_status = BLE_OTA_ERROR;
+        task_manager.resume_hardware_tasks();
+        return false;
+    }
+
+    web_ota_active = false;
+    current_status = BLE_OTA_SUCCESS;
+    LOG_BLE("OTA(web): Complete (%u bytes) - boot set to '%s'\n",
+            (unsigned)web_ota_written, web_ota_partition->label);
+    // Caller is responsible for rebooting after the HTTP response is flushed.
+    return true;
+}
+
+void OTAHandler::abort_web_ota() {
+    if (!web_ota_active) return;
+    LOG_BLE("OTA(web): Aborting\n");
+    esp_ota_abort(web_ota_handle);
+    web_ota_active = false;
+    web_ota_written = 0;
+    ota_in_progress = false;
+    current_status = BLE_OTA_ERROR;
+    task_manager.resume_hardware_tasks();
+}
+
 String OTAHandler::check_ota_failure_after_boot() {
     if (!preferences) {
         return "";

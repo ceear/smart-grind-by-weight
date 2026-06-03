@@ -181,6 +181,16 @@ public:
     bool is_connected() const { return device_connected; }
     bool is_updating() const { return ota_handler.is_ota_active(); }
     bool is_debug_stream_active() const { return debug_stream_active; }
+
+    /**
+     * Web OTA delegation (full firmware image uploaded via HTTP). Lets the web
+     * server reuse the existing OTA handler/safety logic without duplicating it.
+     */
+    bool begin_web_ota() { return ota_handler.begin_web_ota(); }
+    bool write_web_ota(const uint8_t* data, size_t len) { return ota_handler.write_web_ota(data, len); }
+    bool end_web_ota() { return ota_handler.end_web_ota(); }
+    void abort_web_ota() { ota_handler.abort_web_ota(); }
+    bool is_web_ota_active() const { return ota_handler.is_web_ota_active(); }
     
     /**
      * OTA progress information

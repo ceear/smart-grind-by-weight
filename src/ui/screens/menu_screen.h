@@ -99,20 +99,6 @@ private:
     lv_obj_t* diag_info_label;
     lv_obj_t* diag_reset_button;
 
-    // Segmented-hub (settings menu redesign) elements
-    int active_tab_;
-    lv_obj_t* segment_;
-    lv_obj_t* list_tools_;
-    lv_obj_t* list_settings_;
-    lv_obj_t* list_system_;
-    lv_obj_t* hub_ble_sw_;       // inline Bluetooth toggle (Settings tab)
-    lv_obj_t* hub_wifi_sw_;      // inline WiFi toggle
-    lv_obj_t* hub_ble_sub_;      // Bluetooth row sub-label (status text)
-    lv_obj_t* hub_wifi_sub_;     // WiFi row sub-label
-    lv_obj_t* hub_bright_slider_; // inline brightness slider
-    lv_obj_t* hub_bright_val_;   // brightness value label
-    lv_obj_t* hub_diag_dot_;     // Diagnostics status dot (System tab)
-
     // Common elements
     bool visible;
     bool scale_active;
@@ -172,19 +158,11 @@ public:
     lv_obj_t* get_grinder_purge_amount_slider() const { return grinder_purge_amount_slider; }
     lv_obj_t* get_grind_freshness_hours_slider() const { return grind_freshness_hours_slider; }
 
-    // Segmented-hub inline controls (source-agnostic handlers read the firing widget)
-    lv_obj_t* get_hub_ble_switch() const { return hub_ble_sw_; }
-    lv_obj_t* get_hub_wifi_switch() const { return hub_wifi_sw_; }
-    lv_obj_t* get_hub_brightness_slider() const { return hub_bright_slider_; }
-    int get_active_tab() const { return active_tab_; }
-
 private:
-    enum HubRowKind { HUB_NAV, HUB_TOGGLE, HUB_SLIDER };
-    // Build one 56px hub row: [icon][body: label + optional sub][trailing control].
-    // out_control returns the switch (TOGGLE) / slider (SLIDER); NAV adds a chevron.
+    // Build one large nav row: [icon][label ....][chevron]. Linked to a sub-page
+    // or an action by the caller.
     lv_obj_t* create_hub_row(lv_obj_t* list, const lv_image_dsc_t* icon,
-                             const char* label, const char* sub, HubRowKind kind,
-                             lv_obj_t** out_control, lv_obj_t** out_sub_label = nullptr);
+                             const char* label);
     // Flat settings kit (matches the hub-row design language: flat on black,
     // hairline bottom dividers, montserrat_28). Used by the detail sub-pages.
     lv_obj_t* create_section_header(lv_obj_t* parent, const char* text);

@@ -182,7 +182,6 @@ void MenuScreen::create_menu_ui() {
         lv_obj_set_style_pad_hor(p, 6, 0);
         lv_obj_set_scrollbar_mode(p, LV_SCROLLBAR_MODE_OFF);
         lv_obj_add_flag(p, LV_OBJ_FLAG_SCROLL_MOMENTUM);
-        lv_obj_add_flag(p, LV_OBJ_FLAG_SCROLL_ELASTIC);
     };
     style_list(main_page);
 
@@ -254,6 +253,9 @@ void MenuScreen::create_menu_ui() {
     };
 
     lv_obj_add_event_cb(menu, changing_page_callback, LV_EVENT_VALUE_CHANGED, this);
+
+    // Kill rubber-band over-scroll across every menu page/row at once.
+    disable_elastic_scroll(screen);
 
     LOG_BLE("[%lums MENU] Menu UI created successfully\n", millis());
 }
@@ -360,7 +362,7 @@ lv_obj_t* MenuScreen::create_section_header(lv_obj_t* parent, const char* text) 
     lv_obj_t* h = lv_label_create(parent);
     lv_label_set_text(h, text);
     lv_obj_set_width(h, LV_PCT(100));
-    lv_obj_set_style_text_font(h, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_font(h, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(h, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
     lv_obj_set_style_pad_top(h, 18, 0);
     lv_obj_set_style_pad_bottom(h, 8, 0);
@@ -383,12 +385,12 @@ lv_obj_t* MenuScreen::create_flat_toggle_row(lv_obj_t* parent, const char* text,
     lv_label_set_text(lbl, text);
     lv_obj_set_flex_grow(lbl, 1);
     lv_label_set_long_mode(lbl, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_32, 0);  // match the menu rows
     lv_obj_set_style_text_color(lbl, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
     lv_obj_clear_flag(lbl, LV_OBJ_FLAG_CLICKABLE);
 
     *out_toggle = lv_switch_create(row);
-    lv_obj_set_size(*out_toggle, 56, 32);
+    lv_obj_set_size(*out_toggle, 80, 44);  // larger, easier touch target (uniform everywhere)
     lv_obj_set_ext_click_area(*out_toggle, 20);
     lv_obj_set_style_bg_color(*out_toggle, lv_color_hex(THEME_COLOR_SUCCESS),
                               LV_PART_INDICATOR | LV_STATE_CHECKED);
@@ -407,12 +409,12 @@ lv_obj_t* MenuScreen::create_flat_slider_row(lv_obj_t* parent, const char* text,
 
     *out_label = lv_label_create(row);
     lv_label_set_text(*out_label, text);
-    lv_obj_set_style_text_font(*out_label, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(*out_label, &lv_font_montserrat_32, 0);  // match the menu rows
     lv_obj_set_style_text_color(*out_label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
 
     *out_slider = lv_slider_create(row);
     lv_obj_set_width(*out_slider, LV_PCT(100));
-    lv_obj_set_height(*out_slider, 14);
+    lv_obj_set_height(*out_slider, 28);  // taller bar -> easier to hit by touch
     lv_obj_set_ext_click_area(*out_slider, 20);
     lv_slider_set_range(*out_slider, min, max);
     lv_obj_set_style_bg_color(*out_slider, lv_color_hex(THEME_COLOR_NEUTRAL), LV_PART_MAIN);
@@ -661,7 +663,6 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
     lv_obj_set_style_pad_hor(parent, 6, 0);
     lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(parent, LV_OBJ_FLAG_SCROLL_MOMENTUM);
-    lv_obj_add_flag(parent, LV_OBJ_FLAG_SCROLL_ELASTIC);
 
     // Build the three sub-pages.
     grind_mode_sub_page = lv_menu_page_create(menu, "Mode");

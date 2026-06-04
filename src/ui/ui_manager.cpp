@@ -3,6 +3,7 @@
 #include <Preferences.h>
 #include <cmath>
 #include "../config/constants.h"
+#include "ui_helpers.h"
 #include "screens/calibration_screen.h"
 #include "../logging/grind_logging.h"
 #include "../controllers/grind_mode_traits.h"
@@ -99,7 +100,12 @@ void UIManager::create_ui() {
     if (status_indicator_controller_) {
         status_indicator_controller_->build();
     }
-    
+
+    // Remove rubber-band over-scroll on every screen's content (the small,
+    // performance-limited panel makes the bounce feel sluggish). Covers all
+    // statically-built screen content created above in one pass.
+    disable_elastic_scroll(lv_scr_act());
+
     // Set up initial state
     ready_screen.hide();
     edit_screen.hide();

@@ -2,6 +2,15 @@
 #include <cstdio>
 #include <cstdlib>
 
+void disable_elastic_scroll(lv_obj_t* root) {
+    if (!root) return;
+    lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLL_ELASTIC);
+    uint32_t count = lv_obj_get_child_count(root);
+    for (uint32_t i = 0; i < count; i++) {
+        disable_elastic_scroll(lv_obj_get_child(root, i));
+    }
+}
+
 void style_as_button(lv_obj_t* object, int32_t width, int32_t height, const lv_font_t* font) {
     lv_obj_set_style_radius(object, THEME_CORNER_RADIUS_PX, 0);
     lv_obj_set_style_bg_opa(object, LV_OPA_COVER, 0);

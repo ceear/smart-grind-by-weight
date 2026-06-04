@@ -10,6 +10,11 @@ lv_obj_t* create_button(lv_obj_t* parent, const char* text,
                        int32_t width = 260, int32_t height = 80, 
                        const lv_font_t* font = &lv_font_montserrat_28);
 
+// Recursively clear elastic (rubber-band) over-scroll on an object and all its
+// descendants. Momentum/normal scrolling is kept; only the bounce-past-the-edge
+// is removed (feels sluggish on this small, performance-limited panel).
+void disable_elastic_scroll(lv_obj_t* root);
+
 void set_label_text_int(lv_obj_t* label, int32_t value, const char* unit = nullptr);
 
 void set_label_text_float(lv_obj_t* label, float value, const char* unit = nullptr);

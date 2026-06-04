@@ -96,6 +96,20 @@ private:
     lv_obj_t* diag_info_label;
     lv_obj_t* diag_reset_button;
 
+    // Segmented-hub (settings menu redesign) elements
+    int active_tab_;
+    lv_obj_t* segment_;
+    lv_obj_t* list_tools_;
+    lv_obj_t* list_settings_;
+    lv_obj_t* list_system_;
+    lv_obj_t* hub_ble_sw_;       // inline Bluetooth toggle (Settings tab)
+    lv_obj_t* hub_wifi_sw_;      // inline WiFi toggle
+    lv_obj_t* hub_ble_sub_;      // Bluetooth row sub-label (status text)
+    lv_obj_t* hub_wifi_sub_;     // WiFi row sub-label
+    lv_obj_t* hub_bright_slider_; // inline brightness slider
+    lv_obj_t* hub_bright_val_;   // brightness value label
+    lv_obj_t* hub_diag_dot_;     // Diagnostics status dot (System tab)
+
     // Common elements
     bool visible;
     bool scale_active;
@@ -118,6 +132,7 @@ public:
     void refresh_statistics(bool show_overlay = true);
     void update_brightness_labels(int normal_percent = -1, int screensaver_percent = -1); // Use negative value to leave unchanged
     void update_brightness_sliders();
+    void sync_brightness_normal(int percent); // Keep sub-page + inline hub slider/labels in sync
     void update_bluetooth_startup_toggle();
     void update_logging_toggle();
     void update_wifi_status();
@@ -154,7 +169,19 @@ public:
     lv_obj_t* get_grinder_purge_amount_slider() const { return grinder_purge_amount_slider; }
     lv_obj_t* get_grind_freshness_hours_slider() const { return grind_freshness_hours_slider; }
 
+    // Segmented-hub inline controls (source-agnostic handlers read the firing widget)
+    lv_obj_t* get_hub_ble_switch() const { return hub_ble_sw_; }
+    lv_obj_t* get_hub_wifi_switch() const { return hub_wifi_sw_; }
+    lv_obj_t* get_hub_brightness_slider() const { return hub_bright_slider_; }
+    int get_active_tab() const { return active_tab_; }
+
 private:
+    enum HubRowKind { HUB_NAV, HUB_TOGGLE, HUB_SLIDER };
+    // Build one 56px hub row: [icon][body: label + optional sub][trailing control].
+    // out_control returns the switch (TOGGLE) / slider (SLIDER); NAV adds a chevron.
+    lv_obj_t* create_hub_row(lv_obj_t* list, const lv_image_dsc_t* icon,
+                             const char* label, const char* sub, HubRowKind kind,
+                             lv_obj_t** out_control, lv_obj_t** out_sub_label = nullptr);
     void create_menu_ui();
     void create_info_page(lv_obj_t* parent);
     void create_bluetooth_page(lv_obj_t* parent);

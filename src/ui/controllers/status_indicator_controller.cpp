@@ -13,40 +13,39 @@ void StatusIndicatorController::build() {
         return;
     }
 
-    if (ble_status_icon_) {
+    if (container_) {
         return;
     }
 
-    // Create BLE status icon (rightmost)
-    ble_status_icon_ = lv_label_create(lv_scr_act());
-    lv_label_set_text(ble_status_icon_, LV_SYMBOL_BLUETOOTH);
-    lv_obj_set_style_text_font(ble_status_icon_, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(ble_status_icon_, lv_color_hex(THEME_COLOR_ACCENT), 0);
-    lv_obj_align(ble_status_icon_, LV_ALIGN_TOP_RIGHT, -10, 10);
-    lv_obj_add_flag(ble_status_icon_, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ble_status_icon_, LV_OBJ_FLAG_CLICKABLE);
+    // Right-aligned flex row: hidden icons drop out of the flow so the rest reflow
+    // and the group stays flush-right (no gaps when an icon is missing).
+    container_ = lv_obj_create(lv_scr_act());
+    lv_obj_remove_style_all(container_);
+    lv_obj_set_size(container_, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_align(container_, LV_ALIGN_TOP_RIGHT, -10, 8);
+    lv_obj_set_layout(container_, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(container_, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(container_, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(container_, 10, 0);
+    lv_obj_set_style_bg_opa(container_, LV_OPA_TRANSP, 0);
+    lv_obj_clear_flag(container_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(container_, LV_OBJ_FLAG_CLICKABLE);
 
-    // Create WiFi status icon (left of the BLE icon)
-    wifi_status_icon_ = lv_label_create(lv_scr_act());
-    lv_label_set_text(wifi_status_icon_, LV_SYMBOL_WIFI);
-    lv_obj_set_style_text_font(wifi_status_icon_, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(wifi_status_icon_, lv_color_hex(THEME_COLOR_SUCCESS), 0);
-    lv_obj_align(wifi_status_icon_, LV_ALIGN_TOP_RIGHT, -45, 10);
-    lv_obj_add_flag(wifi_status_icon_, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(wifi_status_icon_, LV_OBJ_FLAG_CLICKABLE);
+    auto make_icon = [&](const char* sym, uint32_t color) {
+        lv_obj_t* ic = lv_label_create(container_);
+        lv_label_set_text(ic, sym);
+        lv_obj_set_style_text_font(ic, &lv_font_montserrat_24, 0);
+        lv_obj_set_style_text_color(ic, lv_color_hex(color), 0);
+        lv_obj_add_flag(ic, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(ic, LV_OBJ_FLAG_CLICKABLE);
+        return ic;
+    };
+    // Visual order left -> right: warning, wifi, bluetooth (bluetooth flush right).
+    warning_icon_ = make_icon(LV_SYMBOL_WARNING, THEME_COLOR_WARNING);
+    wifi_status_icon_ = make_icon(LV_SYMBOL_WIFI, THEME_COLOR_SUCCESS);
+    ble_status_icon_ = make_icon(LV_SYMBOL_BLUETOOTH, THEME_COLOR_ACCENT);
 
-    // Create warning icon (left of the WiFi icon)
-    warning_icon_ = lv_label_create(lv_scr_act());
-    lv_label_set_text(warning_icon_, LV_SYMBOL_WARNING);
-    lv_obj_set_style_text_font(warning_icon_, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(warning_icon_, lv_color_hex(THEME_COLOR_WARNING), 0);
-    lv_obj_align(warning_icon_, LV_ALIGN_TOP_RIGHT, -80, 10);
-    lv_obj_add_flag(warning_icon_, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(warning_icon_, LV_OBJ_FLAG_CLICKABLE);
-
-    update_ble_status_icon();
-    update_wifi_status_icon();
-    update_warning_icon();
+    update();
 }
 
 void StatusIndicatorController::update() {

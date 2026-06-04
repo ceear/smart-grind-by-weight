@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Settings Menu Redesign — GBW AMOLED</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="canvas">
+
+  <div class="intro">
+    <p class="eyebrow">Grind-by-Weight · Settings-Menü</p>
+    <h1>Drei Redesign-Vorschläge für das Settings-Menü</h1>
+    <p>Das heutige Menü ist ein langer, vertikaler Scroll aus full-width Button-Kacheln (~70&nbsp;px hoch, Linien-Separatoren). Schlanker, moderner, weniger Scrollen, flacher in der Bedienung — drei Richtungen, alle pixel-genau im echten Display-Format. Geräte-Texte bleiben englisch wie in der Firmware. Tippen, scrollen, Toggles und Drill-in funktionieren live.</p>
+    <div class="spec-pills">
+      <span class="pill">Display <b>280 × 456</b></span>
+      <span class="pill">AMOLED 1.64″ · <b>CO5300</b></span>
+      <span class="pill">ESP32-S3 · <b>LVGL</b></span>
+      <span class="pill">Touch <b>FT3168</b></span>
+      <span class="pill">Theme-Farben = <b>Annahme</b> (constants.h)</span>
+    </div>
+  </div>
+
+  <div class="options">
+
+    <div class="option">
+      <div class="option-head"><span class="option-tag">A</span><h2>Compact List</h2></div>
+      <p class="desc">Das vertraute Listen-Modell, radikal verschlankt: 52&nbsp;px-Zeilen statt fetter Kacheln, führende Icons für schnelles Scannen, Haarlinien statt Separator-Balken, Sektions-Overlines. Geringstes Umlern-Risiko.</p>
+      <div class="device-wrap"><div class="phone"><div class="screen" id="screenA"></div></div></div>
+      <ul class="bullets">
+        <li>≈ 9 Einträge pro Screen statt ≈ 5 → ~40 % weniger Scrollen.</li>
+        <li>Eine flache Scroll-Liste, momentum-glatt, kein Page-Reload.</li>
+        <li>AMOLED-freundlich: schwarz + Haarlinien statt großer grauer Flächen.</li>
+      </ul>
+    </div>
+
+    <div class="option">
+      <div class="option-head"><span class="option-tag">B</span><h2>Springboard Grid</h2></div>
+      <p class="desc">Bricht mit dem langen Scroll: 2-Spalten-Kachelraster mit Icon-Badges. Große Tap-Ziele, fast alles auf 1–1,5 Screens. Gruppen bleiben als Overlines erhalten. Die direkteste Antwort auf „zu viel Scrollen".</p>
+      <div class="device-wrap"><div class="phone"><div class="screen" id="screenB"></div></div></div>
+      <ul class="bullets">
+        <li>8 Kacheln sichtbar → fast scrollfrei, große 50&nbsp;px-Touch-Badges.</li>
+        <li>Farbcodierte Badges = schnellere visuelle Orientierung.</li>
+        <li>Mappt sauber auf ein LVGL-Flex-Grid statt lv_menu-Pages.</li>
+      </ul>
+    </div>
+
+    <div class="option">
+      <div class="option-head"><span class="option-tag">C</span><h2>Segmented Hub</h2></div>
+      <p class="desc">Am opinioniertesten und am effizientesten: Segment-Control oben (Tools / Settings / System) tauscht eine kurze Liste — kein globaler Scroll. Quick-Settings (BLE, WiFi, Helligkeit) sind <b>inline</b> bedienbar, ohne Sub-Page.</p>
+      <div class="device-wrap"><div class="phone"><div class="screen" id="screenC"></div></div></div>
+      <ul class="bullets">
+        <li>≤ 4 Einträge je Tab → praktisch null Scrollen.</li>
+        <li>Inline-Toggle/Slider = 1 Tap statt Page öffnen → flachere Bedienung.</li>
+        <li>Segment-Switch zeigt/versteckt nur — keine Page-Neuerstellung.</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- Optimizations: explicitly requested ("aggressiv auf Optimierungen prüfen") -->
+  <div class="option" style="width:100%;max-width:none;margin-top:30px">
+    <div class="option-head"><span class="option-tag" style="background:#9a6a1e">⚡</span><h2>Scroll- &amp; Handling-Optimierungen (code-fundiert)</h2></div>
+    <p class="desc" style="min-height:0;max-width:820px">Konkret aus <code>menu_screen.cpp</code> / <code>menu_controller.cpp</code> abgeleitet — gilt für jeden der drei Vorschläge:</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px 30px;margin-top:8px">
+      <div class="optnote"><b>1 · Lazy Sub-Pages.</b> Heute werden in <code>create_menu_ui()</code> alle 9 Sub-Pages beim Boot erzeugt. Inhalte erst beim ersten Öffnen bauen → schnellerer Boot, weniger RAM &amp; weniger Invalidation beim Scrollen.</div>
+      <div class="optnote"><b>2 · Update nur sichtbare Page.</b> <code>MenuUIController::update()</code> ruft pro Tick <code>update_info/diagnostics/ble/wifi</code> — alle gleichzeitig, obwohl nur eine Page sichtbar ist. Auf <code>lv_menu_get_cur_main_page()</code> gaten → spürbar weniger CPU, glatteres Scrollen.</div>
+      <div class="optnote"><b>3 · Leichtere Zeilen.</b> Jede Kachel = Container + Flex-Row + 2 Labels + 10&nbsp;px Margin. Schlanke 52&nbsp;px-Zeilen mit einem Label + Haarlinie = weniger Objekte &amp; Layout-Kosten pro Frame.</div>
+      <div class="optnote"><b>4 · Separatoren vereinfachen.</b> Heute 3 Objekte (Linie + Label + Linie) im Flex-Container. Ein einzelnes Overline-Label spart 2 Objekte pro Sektion.</div>
+      <div class="optnote"><b>5 · Momentum &amp; Snap.</b> <code>LV_OBJ_FLAG_SCROLL_MOMENTUM</code> + <code>SCROLL_ELASTIC</code> für iOS-Gefühl; im Grid (B) <code>lv_obj_set_scroll_snap_y(LV_SCROLL_SNAP_START)</code> für saubere Zeilen-Rasterung.</div>
+      <div class="optnote"><b>6 · Kein Page-Reload (C).</b> Statt <code>lv_menu</code>-Navigation ein <code>lv_tabview</code>/Segment-Btnmatrix mit Show/Hide — vermeidet teures Neu-Erzeugen der Page bei jedem Wechsel.</div>
+      <div class="optnote"><b>7 · AMOLED-Strom.</b> Große gefüllte <code>THEME_COLOR_NEUTRAL</code>-Flächen leuchten dauerhaft. Schwarz + Haarlinien + sparsamer Akzent senkt Verbrauch und wirkt moderner.</div>
+      <div class="optnote"><b>8 · Inline-Controls (C).</b> Toggles/Slider direkt in der Zeile (BLE, WiFi, Helligkeit) sparen je einen Page-Wechsel — weniger Tiefe, weniger Touch-Events, weniger Re-Layouts.</div>
+    </div>
+  </div>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

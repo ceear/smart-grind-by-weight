@@ -19,6 +19,7 @@ private:
     void update_warning_icon();
 
     UIManager* ui_manager_;
+    lv_obj_t* container_ = nullptr;       // right-aligned flex row of status icons
     lv_obj_t* ble_status_icon_ = nullptr;
     lv_obj_t* wifi_status_icon_ = nullptr;
     lv_obj_t* warning_icon_ = nullptr;

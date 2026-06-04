@@ -1,0 +1,264 @@
+/* ============================================================
+   GBW Settings Menu Redesign — Waveshare AMOLED 1.64" 280×456
+   Theme tokens mirror the firmware's THEME_COLOR_* names.
+   NOTE: exact hex live in config/constants.h (not mounted) —
+   values below are AMOLED-appropriate assumptions, tweak freely.
+   ============================================================ */
+:root {
+  --bg:            #000000;  /* THEME_COLOR_BACKGROUND  (AMOLED true black) */
+  --surface:       #151517;  /* slim row / card surface */
+  --surface-2:     #1E1E22;  /* THEME_COLOR_NEUTRAL pressed / raised */
+  --surface-press: #2A2A2E;
+  --hairline:      rgba(255,255,255,0.085);
+  --text:          #FFFFFF;  /* THEME_COLOR_TEXT_PRIMARY */
+  --text-2:        #8E8E93;  /* THEME_COLOR_TEXT_SECONDARY */
+  --text-3:        #58585E;
+  --accent:        #E6A33E;  /* THEME_COLOR_PRIMARY  (espresso amber) */
+  --accent-2:      #3CC0B0;  /* THEME_COLOR_ACCENT   (cool teal) */
+  --danger:        #FF453A;  /* THEME_COLOR_ERROR */
+  --success:       #30D158;  /* THEME_COLOR_SUCCESS */
+  --warning:       #FFD60A;  /* THEME_COLOR_WARNING */
+  --r-screen: 40px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body {
+  margin: 0;
+  font-family: 'Montserrat', system-ui, sans-serif;
+  background: #e9e9ec;
+  color: #16161a;
+}
+
+/* ---------------- Canvas / layout ---------------- */
+.canvas { max-width: 1320px; margin: 0 auto; padding: 48px 40px 80px; }
+
+.intro { margin-bottom: 40px; }
+.eyebrow {
+  font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+  color: #9a6a1e; margin: 0 0 10px;
+}
+.intro h1 { font-size: 30px; font-weight: 700; margin: 0 0 12px; letter-spacing: -.01em; }
+.intro p { font-size: 15px; line-height: 1.6; color: #4a4a52; max-width: 760px; margin: 0; }
+.spec-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; color: #3a3a42;
+  background: #fff; border: 1px solid #dcdce2; border-radius: 999px; padding: 6px 12px;
+}
+.pill b { color: #16161a; font-weight: 700; }
+
+/* ---------------- Option cards row ---------------- */
+.options { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.option {
+  background: #fff; border: 1px solid #e0e0e6; border-radius: 20px;
+  padding: 22px 22px 24px; width: 380px; flex: 0 0 auto;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 12px 30px -18px rgba(0,0,0,.25);
+}
+.option-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.option-tag {
+  font-size: 12px; font-weight: 800; letter-spacing: .04em;
+  color: #fff; background: #16161a; border-radius: 7px; padding: 3px 8px;
+}
+.option h2 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.option .desc { font-size: 13.5px; line-height: 1.55; color: #56565e; margin: 10px 0 20px; min-height: 60px; }
+.device-wrap { display: flex; justify-content: center; }
+.bullets { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 9px; }
+.bullets li { font-size: 12.5px; line-height: 1.45; color: #45454d; padding-left: 20px; position: relative; }
+.bullets li::before {
+  content: ""; position: absolute; left: 4px; top: 7px;
+  width: 6px; height: 6px; border-radius: 2px; background: var(--accent);
+}
+
+/* ---------------- Device frame (true 280×456) ---------------- */
+.phone {
+  width: 304px; height: 480px; padding: 12px;
+  border-radius: 52px;
+  background: linear-gradient(155deg, #2b2b2e, #0c0c0d 62%, #161618);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.06),
+    0 2px 4px rgba(0,0,0,.4),
+    0 24px 50px -22px rgba(0,0,0,.6);
+}
+.screen {
+  position: relative; width: 280px; height: 456px;
+  border-radius: var(--r-screen); overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font-size: 16px;
+}
+/* the scrolling viewport that holds menu + slide-in detail */
+.view { position: absolute; inset: 0; overflow: hidden; }
+
+/* ---------------- App bar (slim) ---------------- */
+.appbar {
+  height: 52px; flex: 0 0 52px; display: flex; align-items: center;
+  padding: 0 14px; gap: 8px; position: relative; z-index: 3;
+  background: linear-gradient(var(--bg), rgba(0,0,0,.86));
+}
+.appbar .title { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.appbar .chev-back {
+  width: 34px; height: 34px; display: grid; place-items: center;
+  color: var(--text-2); margin-left: -6px; border-radius: 10px;
+}
+.appbar .chev-back:active { background: var(--surface-2); }
+.appbar .grow { flex: 1; }
+.appbar .hint { font-size: 11px; font-weight: 600; color: var(--text-3); }
+
+/* ---------------- Menu pane (scroll) ---------------- */
+.pane { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.scroll {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: none; overscroll-behavior: contain;
+  scroll-behavior: smooth;
+}
+.scroll::-webkit-scrollbar { width: 0; height: 0; }
+
+.overline {
+  font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--text-3); padding: 16px 18px 7px;
+}
+
+/* icon chip */
+.ic { flex: 0 0 auto; color: var(--text); }
+.ic svg { display: block; }
+
+/* ============================================================
+   VARIANT A — Compact List
+   ============================================================ */
+.rowA {
+  display: flex; align-items: center; gap: 14px;
+  height: 52px; padding: 0 16px 0 18px; position: relative;
+  cursor: pointer;
+}
+.rowA:active { background: var(--surface); }
+.rowA .label { flex: 1; font-size: 16px; font-weight: 500; }
+.rowA .val { font-size: 14px; color: var(--text-2); font-weight: 500; }
+.rowA .chev { color: var(--text-3); display: grid; place-items: center; }
+.rowA .ic { color: var(--text); }
+/* inset hairline divider, aligned past the icon */
+.rowA:not(.last)::after {
+  content: ""; position: absolute; left: 50px; right: 0; bottom: 0;
+  height: 1px; background: var(--hairline);
+}
+.statusdot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+
+/* ============================================================
+   VARIANT B — Springboard Grid
+   ============================================================ */
+.gridwrap { padding: 4px 14px 18px; }
+.grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+}
+.cardB {
+  background: var(--surface); border-radius: 18px;
+  padding: 16px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 11px;
+  cursor: pointer; border: 1px solid rgba(255,255,255,.04);
+  transition: transform .12s ease, background .12s ease;
+}
+.cardB:active { transform: scale(.95); background: var(--surface-2); }
+.cardB .badge {
+  width: 50px; height: 50px; border-radius: 15px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 16%, #000); color: var(--accent);
+}
+.cardB.teal .badge { background: color-mix(in srgb, var(--accent-2) 16%, #000); color: var(--accent-2); }
+.cardB.plain .badge { background: var(--surface-2); color: var(--text); }
+.cardB .name { font-size: 13px; font-weight: 600; text-align: center; line-height: 1.15; }
+.gridwrap .overline { padding: 14px 4px 9px; }
+
+/* ============================================================
+   VARIANT C — Segmented Hub + inline controls
+   ============================================================ */
+.segwrap { padding: 8px 14px 4px; }
+.seg {
+  display: flex; background: var(--surface); border-radius: 13px; padding: 4px; gap: 2px;
+}
+.seg button {
+  flex: 1; appearance: none; border: 0; background: transparent; color: var(--text-2);
+  font-family: inherit; font-size: 13px; font-weight: 600; padding: 8px 4px; border-radius: 10px;
+  cursor: pointer; transition: color .15s ease;
+}
+.seg button.on { background: var(--surface-press); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+
+.rowC {
+  display: flex; align-items: center; gap: 13px;
+  min-height: 56px; padding: 10px 16px; position: relative; cursor: pointer;
+}
+.rowC:active { background: var(--surface); }
+.rowC .ic { color: var(--text); }
+.rowC .body { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.rowC .label { font-size: 16px; font-weight: 500; }
+.rowC .sub { font-size: 12px; color: var(--text-2); font-weight: 500; }
+.rowC .chev { color: var(--text-3); }
+.cListC { padding: 6px 0 14px; }
+.rowC.has-slider { flex-wrap: wrap; }
+.rowC .slider-line { flex: 1 1 100%; padding: 6px 0 2px; display: flex; align-items: center; gap: 12px; }
+
+/* toggle switch */
+.sw {
+  width: 46px; height: 28px; border-radius: 999px; background: var(--surface-2);
+  position: relative; flex: 0 0 auto; cursor: pointer; transition: background .18s ease;
+}
+.sw::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
+  border-radius: 50%; background: #fff; transition: transform .18s cubic-bezier(.3,.8,.4,1);
+}
+.sw.on { background: var(--success); }
+.sw.on::after { transform: translateX(18px); }
+
+/* range slider (inline + detail) */
+input[type=range].rng {
+  -webkit-appearance: none; appearance: none; flex: 1; height: 6px; border-radius: 999px;
+  background: var(--surface-2); outline: none; margin: 0; accent-color: var(--accent);
+}
+input[type=range].rng::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+input[type=range].rng::-moz-range-thumb {
+  width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; cursor: pointer;
+}
+.rng-val { font-size: 13px; font-weight: 600; color: var(--accent); width: 38px; text-align: right; }
+
+/* ============================================================
+   Shared slide-in detail page (demonstrates drill-in handling)
+   ============================================================ */
+.detail {
+  position: absolute; inset: 0; z-index: 5; background: var(--bg);
+  display: flex; flex-direction: column;
+  transform: translateX(100%); transition: transform .28s cubic-bezier(.32,.72,0,1);
+  visibility: hidden;
+}
+.detail.open { transform: translateX(0); visibility: visible; }
+.detail .scroll { padding-bottom: 24px; }
+.detail .big {
+  padding: 8px 20px 18px; display: flex; align-items: center; gap: 14px;
+}
+.detail .big .badge {
+  width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 16%, #000); color: var(--accent);
+}
+.detail .big h3 { margin: 0; font-size: 21px; font-weight: 700; }
+.detail .big p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-2); }
+.dRow {
+  display: flex; align-items: center; gap: 12px; min-height: 52px;
+  padding: 10px 20px; border-top: 1px solid var(--hairline);
+}
+.dRow .k { flex: 1; font-size: 15px; }
+.dRow .v { font-size: 15px; color: var(--text-2); font-weight: 500; }
+.dRow.col { flex-direction: column; align-items: stretch; gap: 12px; }
+.dRow.col .k { flex: none; }
+
+/* press feedback util */
+.tap { cursor: pointer; }
+
+/* optimization notes */
+.optnote {
+  font-size: 13px; line-height: 1.5; color: #45454d;
+  background: #faf7f1; border: 1px solid #ece4d6; border-radius: 12px; padding: 13px 15px;
+}
+.optnote b { color: #16161a; font-weight: 700; }
+code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px;
+  background: #efeef0; border: 1px solid #e2e1e6; border-radius: 5px; padding: 1px 5px; color: #3a3a42;
+}
+.optnote code { background: #f2ece1; border-color: #e4d9c5; }

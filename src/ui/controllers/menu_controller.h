@@ -37,8 +37,8 @@ public:
     void handle_grinder_purge_amount_slider_released();
     void handle_grind_freshness_hours_slider();
     void handle_grind_freshness_hours_slider_released();
-    void handle_brightness_normal_slider();
-    void handle_brightness_normal_slider_released();
+    void handle_brightness_normal_slider(lv_obj_t* src = nullptr);
+    void handle_brightness_normal_slider_released(lv_obj_t* src = nullptr);
     void handle_brightness_screensaver_slider();
     void handle_brightness_screensaver_slider_released();
 

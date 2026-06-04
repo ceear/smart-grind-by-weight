@@ -7,6 +7,7 @@
 #include "../../hardware/hardware_manager.h"
 #include "../../network/wifi_manager.h"
 #include "../../system/settings_service.h"
+#include "../icons/gbw_icons.h"
 #include "grinding_screen.h"
 #include "../event_bridge_lvgl.h"
 #include "../../config/logging.h"
@@ -39,6 +40,11 @@ void MenuScreen::create(BluetoothManager* bluetooth, GrindController* grind_ctrl
 
     visible = false;
     scale_active = false;
+    active_tab_ = 0;
+    segment_ = nullptr;
+    list_tools_ = list_settings_ = list_system_ = nullptr;
+    hub_ble_sw_ = hub_wifi_sw_ = hub_ble_sub_ = hub_wifi_sub_ = nullptr;
+    hub_bright_slider_ = hub_bright_val_ = hub_diag_dot_ = nullptr;
     scale_page = nullptr;
     scale_weight_label = nullptr;
     scale_tare_button = nullptr;
@@ -74,7 +80,9 @@ void MenuScreen::create_menu_ui() {
     lv_obj_t* header = lv_menu_get_main_header(menu);
     lv_obj_set_layout(header, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(header, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    // Pack left: back-chevron, then the title immediately after it. A trailing
+    // spacer reserves room for the status icons on the right.
+    lv_obj_set_flex_align(header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_coord_t title_base_height = lv_font_get_line_height(&lv_font_montserrat_36);
     lv_coord_t title_target_height = (title_base_height * 3) / 2; // ~50% taller
     lv_coord_t title_padding = (title_target_height - title_base_height) / 2;
@@ -85,12 +93,17 @@ void MenuScreen::create_menu_ui() {
     // Get the header label
     lv_obj_t* header_label = lv_obj_get_child(header, -1);
     if (header_label) {
-        lv_obj_set_style_text_align(header_label, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(header_label, &lv_font_montserrat_36, 0);
+        lv_obj_set_style_text_align(header_label, LV_TEXT_ALIGN_LEFT, 0);
+        lv_obj_set_style_text_font(header_label, &lv_font_montserrat_32, 0);
         lv_obj_set_style_text_color(header_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
         lv_obj_set_style_min_height(header_label, title_target_height, 0);
         lv_obj_set_style_pad_top(header_label, title_padding, 0);
         lv_obj_set_style_pad_bottom(header_label, title_padding, 0);
+        // Fill the space between the back-chevron and the right-hand spacer.
+        // CLIP keeps the title on a single line (no word-wrap); titles that are
+        // still too wide are hard-clipped so they never run under the status icons.
+        lv_obj_set_flex_grow(header_label, 1);
+        lv_label_set_long_mode(header_label, LV_LABEL_LONG_CLIP);
     }
     // Get and style the chevron first
     lv_obj_t* back_chevron = lv_menu_get_main_header_back_button(menu);
@@ -107,7 +120,9 @@ void MenuScreen::create_menu_ui() {
     // Create spacer using chevron's actual size
     // Spacer is used to center name of the page name in the header
     lv_obj_t* spacer = lv_obj_create(header);
-    lv_obj_set_size(spacer, lv_obj_get_width(back_chevron), lv_obj_get_height(back_chevron));
+    // Reserve room on the right for the status-icon group so the centered title
+    // does not run under the warning/WiFi/Bluetooth icons.
+    lv_obj_set_size(spacer, 90, lv_obj_get_height(back_chevron));
     lv_obj_set_style_bg_opa(spacer, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(spacer, 0, 0);
     lv_obj_clear_flag(spacer, LV_OBJ_FLAG_SCROLLABLE);
@@ -134,74 +149,84 @@ void MenuScreen::create_menu_ui() {
     display_page = lv_menu_page_create(menu, "Display");
     create_display_page(display_page);
     
-    grind_mode_page = lv_menu_page_create(menu, "Grind Settings");
+    grind_mode_page = lv_menu_page_create(menu, "Grind");
     create_grind_mode_page(grind_mode_page);
     
     scale_page = lv_menu_page_create(menu, "Scale");
     create_scale_page(scale_page);
 
-    data_page = lv_menu_page_create(menu, "Logs & Data");
+    data_page = lv_menu_page_create(menu, "Logs");
     create_data_page(data_page);
 
-    stats_page = lv_menu_page_create(menu, "Lifetime Stats");
+    stats_page = lv_menu_page_create(menu, "Stats");
     create_stats_page(stats_page);
 
     diagnostics_page = lv_menu_page_create(menu, "Diagnostics");
     create_diagnostics_page(diagnostics_page);
 
-    // Create menu items grouped with separators
-    create_separator(main_page, "Tools");
-    scale_item = create_menu_item(main_page, "Scale");
-    cal_button = create_menu_item(main_page, "Calibrate");
-    autotune_button = create_menu_item(main_page, "Tune Pulses");
-    motor_test_button = create_menu_item(main_page, "Motor Test");
-
-    lv_menu_set_load_page_event(menu, scale_item, scale_page);
-
-    lv_obj_add_flag(scale_item, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(cal_button, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(autotune_button, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(motor_test_button, LV_OBJ_FLAG_CLICKABLE);
-
+    // ---------------------------------------------------------------
+    // Segmented Hub: segment control (Tools/Settings/System) + 3 lists.
+    // ---------------------------------------------------------------
+    // Two-level drill-down (no tab control):
+    //   Level 1 (this main page): Tools / Settings / System
+    //   Level 2: each opens its own list page; back returns to level 1.
+    // Rows are large and grow to fill the vertical space.
+    // ---------------------------------------------------------------
     using ET = EventBridgeLVGL::EventType;
-    if (cal_button) {
-        lv_obj_add_event_cb(cal_button, EventBridgeLVGL::dispatch_event, LV_EVENT_CLICKED,
-                           reinterpret_cast<void*>(static_cast<intptr_t>(ET::MENU_CALIBRATE)));
-    }
-    if (autotune_button) {
-        lv_obj_add_event_cb(autotune_button, EventBridgeLVGL::dispatch_event, LV_EVENT_CLICKED,
-                           reinterpret_cast<void*>(static_cast<intptr_t>(ET::MENU_AUTOTUNE)));
-    }
-    if (motor_test_button) {
-        lv_obj_add_event_cb(motor_test_button, EventBridgeLVGL::dispatch_event, LV_EVENT_CLICKED,
-                           reinterpret_cast<void*>(static_cast<intptr_t>(ET::MENU_MOTOR_TEST)));
-    }
+    auto style_list = [](lv_obj_t* p) {
+        lv_obj_set_layout(p, LV_LAYOUT_FLEX);
+        lv_obj_set_flex_flow(p, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_all(p, 0, 0);
+        lv_obj_set_style_pad_row(p, 0, 0);
+        lv_obj_set_style_pad_hor(p, 6, 0);
+        lv_obj_set_scrollbar_mode(p, LV_SCROLLBAR_MODE_OFF);
+        lv_obj_add_flag(p, LV_OBJ_FLAG_SCROLL_MOMENTUM);
+        lv_obj_add_flag(p, LV_OBJ_FLAG_SCROLL_ELASTIC);
+    };
+    style_list(main_page);
 
-    create_separator(main_page, "Settings");
-    lv_obj_t* bluetooth_item = create_menu_item(main_page, "Bluetooth");
-    lv_menu_set_load_page_event(menu, bluetooth_item, bluetooth_page);
+    // Level-2 category pages.
+    lv_obj_t* tools_page = lv_menu_page_create(menu, "Tools");
+    lv_obj_t* settings_page = lv_menu_page_create(menu, "Settings");
+    lv_obj_t* system_page = lv_menu_page_create(menu, "System");
+    style_list(tools_page);
+    style_list(settings_page);
+    style_list(system_page);
 
-    lv_obj_t* wifi_item = create_menu_item(main_page, "WiFi");
-    lv_menu_set_load_page_event(menu, wifi_item, wifi_page);
+    auto nav = [&](lv_obj_t* list, const lv_image_dsc_t* ic, const char* lbl, lv_obj_t* page) {
+        lv_obj_t* r = create_hub_row(list, ic, lbl, nullptr, HUB_NAV, nullptr);
+        lv_menu_set_load_page_event(menu, r, page);
+        return r;
+    };
+    auto action = [&](lv_obj_t* list, const lv_image_dsc_t* ic, const char* lbl, ET ev) {
+        lv_obj_t* r = create_hub_row(list, ic, lbl, nullptr, HUB_NAV, nullptr);
+        lv_obj_add_event_cb(r, EventBridgeLVGL::dispatch_event, LV_EVENT_CLICKED,
+                            reinterpret_cast<void*>(static_cast<intptr_t>(ev)));
+        return r;
+    };
 
-    lv_obj_t* display_item = create_menu_item(main_page, "Display");
-    lv_menu_set_load_page_event(menu, display_item, display_page);
+    // Level 1 — three big category rows.
+    nav(main_page, &gbw_ic_gear,  "Tools",    tools_page);
+    nav(main_page, &gbw_ic_tune,  "Settings", settings_page);
+    nav(main_page, &gbw_ic_gauge, "System",   system_page);
 
-    lv_obj_t* grind_mode_item = create_menu_item(main_page, "Grind Settings");
-    lv_menu_set_load_page_event(menu, grind_mode_item, grind_mode_page);
+    // Level 2 — Tools
+    scale_item = nav(tools_page, &gbw_ic_scale, "Scale", scale_page);
+    cal_button = action(tools_page, &gbw_ic_target, "Calibrate", ET::MENU_CALIBRATE);
+    autotune_button = action(tools_page, &gbw_ic_pulse, "Tune Pulses", ET::MENU_AUTOTUNE);
+    motor_test_button = action(tools_page, &gbw_ic_gear, "Motor Test", ET::MENU_MOTOR_TEST);
 
-    create_separator(main_page, "Info");
-    lv_obj_t* diagnostics_item = create_menu_item(main_page, "Diagnostics");
-    lv_menu_set_load_page_event(menu, diagnostics_item, diagnostics_page);
+    // Level 2 — Settings (plain nav rows; the toggles/sliders live on the detail pages)
+    nav(settings_page, &gbw_ic_bluetooth, "Bluetooth", bluetooth_page);
+    nav(settings_page, &gbw_ic_wifi, "WiFi", wifi_page);
+    nav(settings_page, &gbw_ic_sun, "Display", display_page);
+    nav(settings_page, &gbw_ic_tune, "Grind", grind_mode_page);
 
-    lv_obj_t* info_item = create_menu_item(main_page, "System Info");
-    lv_menu_set_load_page_event(menu, info_item, info_page);
-
-    lv_obj_t* data_item = create_menu_item(main_page, "Logs & Data");
-    lv_menu_set_load_page_event(menu, data_item, data_page);
-
-    lv_obj_t* stats_item = create_menu_item(main_page, "Lifetime Stats");
-    lv_menu_set_load_page_event(menu, stats_item, stats_page);
+    // Level 2 — System (short labels so they fit one line)
+    nav(system_page, &gbw_ic_gauge, "Diagnostics", diagnostics_page);
+    nav(system_page, &gbw_ic_info, "Info", info_page);
+    nav(system_page, &gbw_ic_doc, "Logs", data_page);
+    nav(system_page, &gbw_ic_chart, "Stats", stats_page);
 
     // Set main page as active (menu will be the landing page)
     lv_menu_set_page(menu, main_page);
@@ -230,6 +255,83 @@ void MenuScreen::create_menu_ui() {
     lv_obj_add_event_cb(menu, changing_page_callback, LV_EVENT_VALUE_CHANGED, this);
 
     LOG_BLE("[%lums MENU] Menu UI created successfully\n", millis());
+}
+
+lv_obj_t* MenuScreen::create_hub_row(lv_obj_t* list, const lv_image_dsc_t* icon,
+                                     const char* label, const char* sub, HubRowKind kind,
+                                     lv_obj_t** out_control, lv_obj_t** out_sub_label) {
+    lv_obj_t* row = lv_obj_create(list);
+    lv_obj_set_width(row, LV_PCT(100));
+    // Fixed height so four rows fit the viewport without scrolling and spacing
+    // stays uniform across pages with 3 or 4 items.
+    lv_obj_set_height(row, 90);
+    lv_obj_set_layout(row, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(row, kind == HUB_SLIDER ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(row, 12, 0);
+    lv_obj_set_style_pad_ver(row, 6, 0);
+    lv_obj_set_style_pad_column(row, 10, 0);
+    lv_obj_set_style_pad_row(row, 4, 0);
+    lv_obj_set_style_radius(row, 0, 0);
+    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    // Press feedback
+    lv_obj_set_style_bg_color(row, lv_color_hex(THEME_COLOR_NEUTRAL), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(row, 70, LV_STATE_PRESSED);
+    // Hairline divider (bottom)
+    lv_obj_set_style_border_color(row, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
+    lv_obj_set_style_border_opa(row, 40, 0);
+    lv_obj_set_style_border_width(row, 1, 0);
+    lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
+
+    // Icon (recolored line-image)
+    lv_obj_t* ic = lv_image_create(row);
+    lv_image_set_src(ic, icon);
+    lv_obj_set_style_image_recolor(ic, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
+    lv_obj_set_style_image_recolor_opa(ic, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(ic, LV_OBJ_FLAG_CLICKABLE);
+
+    // Label: directly in the row (no nested body / no sub-line) and large for
+    // readability — the label uses the full available width.
+    (void)sub;
+    lv_obj_t* lbl = lv_label_create(row);
+    lv_label_set_text(lbl, label);
+    lv_obj_set_flex_grow(lbl, 1);
+    // Larger text for readability; labels that don't fit one line scroll back and
+    // forth (marquee) instead of wrapping or being truncated.
+    lv_label_set_long_mode(lbl, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_32, 0);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
+    lv_obj_clear_flag(lbl, LV_OBJ_FLAG_CLICKABLE);
+
+    // Trailing control
+    if (kind == HUB_NAV) {
+        lv_obj_t* chev = lv_label_create(row);
+        lv_label_set_text(chev, LV_SYMBOL_RIGHT);
+        lv_obj_set_style_text_font(chev, &lv_font_montserrat_32, 0);
+        lv_obj_set_style_text_color(chev, lv_color_hex(THEME_COLOR_SECONDARY), 0);
+        lv_obj_clear_flag(chev, LV_OBJ_FLAG_CLICKABLE);
+    } else if (kind == HUB_TOGGLE) {
+        lv_obj_t* sw = lv_switch_create(row);
+        lv_obj_set_size(sw, 46, 28);
+        lv_obj_set_style_bg_color(sw, lv_color_hex(THEME_COLOR_SUCCESS), LV_PART_INDICATOR | LV_STATE_CHECKED);
+        if (out_control) *out_control = sw;
+    } else { // HUB_SLIDER: value label on line 1, slider wraps to line 2 (full width)
+        lv_obj_t* val = lv_label_create(row);
+        lv_label_set_text(val, "");
+        lv_obj_set_style_text_font(val, &lv_font_montserrat_24, 0);
+        lv_obj_set_style_text_color(val, lv_color_hex(THEME_COLOR_PRIMARY), 0);
+        if (out_sub_label) *out_sub_label = val;
+        lv_obj_t* sld = lv_slider_create(row);
+        lv_obj_set_width(sld, LV_PCT(100));
+        lv_obj_set_style_margin_left(sld, 37, 0);   // align under the body (past the icon)
+        lv_obj_set_style_bg_color(sld, lv_color_hex(THEME_COLOR_NEUTRAL), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(sld, lv_color_hex(THEME_COLOR_ACCENT), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(sld, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), LV_PART_KNOB);
+        if (out_control) *out_control = sld;
+    }
+    return row;
 }
 
 void MenuScreen::create_info_page(lv_obj_t* parent) {
@@ -362,6 +464,13 @@ void MenuScreen::update_wifi_status() {
                        : wifi_manager.is_setup_ap() ? "Setup AP"
                        : wifi_manager.is_enabled()  ? "Connecting"
                                                     : "Off";
+    // Inline hub switch + sub-label sync
+    if (hub_wifi_sw_) {
+        if (wifi_manager.is_enabled()) lv_obj_add_state(hub_wifi_sw_, LV_STATE_CHECKED);
+        else lv_obj_clear_state(hub_wifi_sw_, LV_STATE_CHECKED);
+    }
+    if (hub_wifi_sub_) lv_label_set_text(hub_wifi_sub_, state);
+
     char buf[64];
     if (wifi_status_label) {
         snprintf(buf, sizeof(buf), "Status: %s (%s)", state, wifi_manager.get_mode_string());
@@ -817,14 +926,21 @@ void MenuScreen::update_diagnostics(WeightSensor* weight_sensor) {
 
 void MenuScreen::update_ble_status() {
     if (!visible || !bluetooth_manager) return;
-    
-    // Update toggle state
-    if (bluetooth_manager->is_enabled()) {
-        lv_obj_add_state(ble_toggle, LV_STATE_CHECKED);
-    } else {
-        lv_obj_clear_state(ble_toggle, LV_STATE_CHECKED);
+
+    bool en = bluetooth_manager->is_enabled();
+    bool conn = bluetooth_manager->is_connected();
+
+    // Update toggle state (sub-page + inline hub switch)
+    if (en) lv_obj_add_state(ble_toggle, LV_STATE_CHECKED);
+    else    lv_obj_clear_state(ble_toggle, LV_STATE_CHECKED);
+    if (hub_ble_sw_) {
+        if (en) lv_obj_add_state(hub_ble_sw_, LV_STATE_CHECKED);
+        else    lv_obj_clear_state(hub_ble_sw_, LV_STATE_CHECKED);
     }
-    
+    if (hub_ble_sub_) {
+        lv_label_set_text(hub_ble_sub_, en ? (conn ? "Connected" : "Advertising") : "Off");
+    }
+
     // Update status text
     if (bluetooth_manager->is_enabled()) {
         if (bluetooth_manager->is_connected()) {
@@ -931,6 +1047,17 @@ void MenuScreen::refresh_statistics(bool show_overlay) {
     overlay.show_and_execute(BlockingOperation::LOADING_STATISTICS, load_statistics_operation);
 }
 
+void MenuScreen::sync_brightness_normal(int percent) {
+    if (brightness_normal_slider) lv_slider_set_value(brightness_normal_slider, percent, LV_ANIM_OFF);
+    if (hub_bright_slider_) lv_slider_set_value(hub_bright_slider_, percent, LV_ANIM_OFF);
+    update_brightness_labels(percent, -1);
+    if (hub_bright_val_) {
+        char b[8];
+        snprintf(b, sizeof(b), "%d%%", percent);
+        lv_label_set_text(hub_bright_val_, b);
+    }
+}
+
 void MenuScreen::update_brightness_sliders() {
     if (!hardware_manager || !brightness_normal_slider || !brightness_screensaver_slider) return;
     
@@ -955,7 +1082,15 @@ void MenuScreen::update_brightness_sliders() {
     // Update sliders
     lv_slider_set_value(brightness_normal_slider, normal_percent, LV_ANIM_OFF);
     lv_slider_set_value(brightness_screensaver_slider, screensaver_percent, LV_ANIM_OFF);
-    
+
+    // Inline hub brightness slider + value label
+    if (hub_bright_slider_) lv_slider_set_value(hub_bright_slider_, normal_percent, LV_ANIM_OFF);
+    if (hub_bright_val_) {
+        char b[8];
+        snprintf(b, sizeof(b), "%d%%", normal_percent);
+        lv_label_set_text(hub_bright_val_, b);
+    }
+
     update_brightness_labels(normal_percent, screensaver_percent);
 }
 

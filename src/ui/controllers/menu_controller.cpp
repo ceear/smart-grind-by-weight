@@ -61,8 +61,8 @@ void MenuUIController::register_events() {
     EventBridgeLVGL::register_handler(ET::GRIND_FRESHNESS_HOURS_SLIDER, [this](lv_event_t*) { handle_grind_freshness_hours_slider(); });
     EventBridgeLVGL::register_handler(ET::GRIND_FRESHNESS_HOURS_SLIDER_RELEASED, [this](lv_event_t*) { handle_grind_freshness_hours_slider_released(); });
 
-    EventBridgeLVGL::register_handler(ET::BRIGHTNESS_NORMAL_SLIDER, [this](lv_event_t*) { handle_brightness_normal_slider(); });
-    EventBridgeLVGL::register_handler(ET::BRIGHTNESS_NORMAL_SLIDER_RELEASED, [this](lv_event_t*) { handle_brightness_normal_slider_released(); });
+    EventBridgeLVGL::register_handler(ET::BRIGHTNESS_NORMAL_SLIDER, [this](lv_event_t* e) { handle_brightness_normal_slider(static_cast<lv_obj_t*>(lv_event_get_target(e))); });
+    EventBridgeLVGL::register_handler(ET::BRIGHTNESS_NORMAL_SLIDER_RELEASED, [this](lv_event_t* e) { handle_brightness_normal_slider_released(static_cast<lv_obj_t*>(lv_event_get_target(e))); });
     EventBridgeLVGL::register_handler(ET::BRIGHTNESS_SCREENSAVER_SLIDER, [this](lv_event_t*) { handle_brightness_screensaver_slider(); });
     EventBridgeLVGL::register_handler(ET::BRIGHTNESS_SCREENSAVER_SLIDER_RELEASED, [this](lv_event_t*) { handle_brightness_screensaver_slider_released(); });
 
@@ -301,18 +301,19 @@ void MenuUIController::handle_ble_startup_toggle() {
 
 void MenuUIController::handle_wifi_enable_toggle() {
     if (!ui_manager_) return;
-    auto* toggle = ui_manager_->menu_screen.get_wifi_enable_toggle();
-    if (!toggle) return;
 
-    bool enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
-    settings_service.set_bool("wifi_enabled", enabled);
-    if (enabled) {
+    // Source-agnostic: toggle WiFi based on its actual state so either the inline
+    // hub switch or the sub-page toggle drives the same action; update_wifi_status
+    // then re-syncs both switches.
+    bool enable = !wifi_manager.is_enabled();
+    settings_service.set_bool("wifi_enabled", enable);
+    if (enable) {
         wifi_manager.enable();
     } else {
         wifi_manager.disable();
     }
     ui_manager_->menu_screen.update_wifi_status();
-    LOG_DEBUG_PRINTLN(enabled ? "WiFi enabled" : "WiFi disabled");
+    LOG_DEBUG_PRINTLN(enable ? "WiFi enabled" : "WiFi disabled");
 }
 
 void MenuUIController::handle_wifi_startup_toggle() {
@@ -516,36 +517,33 @@ void MenuUIController::handle_grind_freshness_hours_slider_released() {
     ui_manager_->menu_screen.update_grind_freshness_hours_label(hours);
 }
 
-void MenuUIController::handle_brightness_normal_slider() {
+void MenuUIController::handle_brightness_normal_slider(lv_obj_t* src) {
     if (!ui_manager_) return;
+    if (!src) src = ui_manager_->menu_screen.get_brightness_normal_slider();
+    if (!src) return;
 
-    auto* slider = ui_manager_->menu_screen.get_brightness_normal_slider();
-    if (!slider) return;
-
-    int brightness_percent = lv_slider_get_value(slider);
+    int brightness_percent = lv_slider_get_value(src);
     if (brightness_percent < HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT) {
         brightness_percent = HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT;
-        lv_slider_set_value(slider, brightness_percent, LV_ANIM_OFF);
     }
     float brightness = brightness_percent / 100.0f;
 
     ui_manager_->get_hardware_manager()->get_display()->set_brightness(brightness);
-    ui_manager_->menu_screen.update_brightness_labels(brightness_percent, -1);
-    LOG_DEBUG_PRINTF("Normal brightness set to %d%% (%.2f)\n", brightness_percent, brightness);
+    // Keep both the inline hub slider and the sub-page slider/labels in sync.
+    ui_manager_->menu_screen.sync_brightness_normal(brightness_percent);
 }
 
-void MenuUIController::handle_brightness_normal_slider_released() {
-    auto* slider = ui_manager_->menu_screen.get_brightness_normal_slider();
-    if (!slider) return;
+void MenuUIController::handle_brightness_normal_slider_released(lv_obj_t* src) {
+    if (!ui_manager_) return;
+    if (!src) src = ui_manager_->menu_screen.get_brightness_normal_slider();
+    if (!src) return;
 
-    int brightness_percent = lv_slider_get_value(slider);
+    int brightness_percent = lv_slider_get_value(src);
     if (brightness_percent < HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT) {
         brightness_percent = HW_DISPLAY_MINIMAL_BRIGHTNESS_PERCENT;
-        lv_slider_set_value(slider, brightness_percent, LV_ANIM_OFF);
     }
-    float brightness = brightness_percent / 100.0f;
-
-    settings_service.set_float("brightness_normal", brightness);
+    ui_manager_->menu_screen.sync_brightness_normal(brightness_percent);
+    settings_service.set_float("brightness_normal", brightness_percent / 100.0f);
 }
 
 void MenuUIController::handle_brightness_screensaver_slider() {

@@ -21,7 +21,8 @@ void AutoTuneScreen::create() {
     lv_obj_set_style_text_font(title_label, &lv_font_montserrat_36, 0);
     lv_obj_set_style_text_color(title_label, lv_color_hex(THEME_COLOR_ACCENT), 0);
     lv_obj_set_style_text_align(title_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(title_label, LV_ALIGN_TOP_MID, 0, 20);
+    // Sit below the global status-icon band (warning / WiFi / Bluetooth).
+    lv_obj_align(title_label, LV_ALIGN_TOP_MID, 0, 54);
 
     // === Console Screen ===
     console_container = lv_obj_create(screen);

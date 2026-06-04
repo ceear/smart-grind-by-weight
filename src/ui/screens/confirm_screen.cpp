@@ -8,7 +8,10 @@ void ConfirmScreen::create() {
     lv_obj_align(screen, LV_ALIGN_TOP_MID, 0, 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(screen, 0, 0);
-    lv_obj_set_style_pad_ver(screen, 6, 0);
+    // Reserve top space so the title clears the global status-icon band
+    // (warning / WiFi / Bluetooth float top-right on every screen).
+    lv_obj_set_style_pad_top(screen, 44, 0);
+    lv_obj_set_style_pad_bottom(screen, 6, 0);
     lv_obj_set_style_pad_hor(screen, 0, 0);
     lv_obj_set_style_pad_gap(screen, 5, 0);
     
@@ -24,6 +27,8 @@ void ConfirmScreen::create() {
     lv_obj_set_width(title_label, LV_PCT(100));
     // Title takes only the space it needs
     lv_obj_set_flex_grow(title_label, 0);
+    // Single line; scroll back and forth if a title is too wide.
+    lv_label_set_long_mode(title_label, LV_LABEL_LONG_SCROLL_CIRCULAR);
     
     lv_obj_t *message_container = lv_obj_create(screen);
     lv_obj_set_width(message_container, LV_PCT(100));

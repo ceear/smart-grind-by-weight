@@ -100,10 +100,11 @@ void MenuScreen::create_menu_ui() {
         lv_obj_set_style_pad_top(header_label, title_padding, 0);
         lv_obj_set_style_pad_bottom(header_label, title_padding, 0);
         // Fill the space between the back-chevron and the right-hand spacer.
-        // CLIP keeps the title on a single line (no word-wrap); titles that are
-        // still too wide are hard-clipped so they never run under the status icons.
+        // Single line; titles too wide to fit scroll back and forth (marquee)
+        // instead of being clipped, so they stay fully readable and never run
+        // under the status icons.
         lv_obj_set_flex_grow(header_label, 1);
-        lv_label_set_long_mode(header_label, LV_LABEL_LONG_CLIP);
+        lv_label_set_long_mode(header_label, LV_LABEL_LONG_SCROLL_CIRCULAR);
     }
     // Get and style the chevron first
     lv_obj_t* back_chevron = lv_menu_get_main_header_back_button(menu);
@@ -334,6 +335,114 @@ lv_obj_t* MenuScreen::create_hub_row(lv_obj_t* list, const lv_image_dsc_t* icon,
     return row;
 }
 
+// ---------------------------------------------------------------------------
+// Flat settings component kit. Shares the hub-row look (flat on black, hairline
+// bottom divider, montserrat_28) so every detail sub-page matches the
+// Tools/Settings/System hub. Widget pointers/events are wired by the callers.
+// ---------------------------------------------------------------------------
+static void style_flat_row(lv_obj_t* row) {
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_height(row, LV_SIZE_CONTENT);
+    lv_obj_set_style_radius(row, 0, 0);
+    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_pad_hor(row, 12, 0);
+    lv_obj_set_style_pad_ver(row, 14, 0);
+    lv_obj_set_style_pad_gap(row, 10, 0);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    // Hairline bottom divider (same token as the hub rows).
+    lv_obj_set_style_border_color(row, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
+    lv_obj_set_style_border_opa(row, 40, 0);
+    lv_obj_set_style_border_width(row, 1, 0);
+    lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
+}
+
+lv_obj_t* MenuScreen::create_section_header(lv_obj_t* parent, const char* text) {
+    lv_obj_t* h = lv_label_create(parent);
+    lv_label_set_text(h, text);
+    lv_obj_set_width(h, LV_PCT(100));
+    lv_obj_set_style_text_font(h, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(h, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
+    lv_obj_set_style_pad_top(h, 18, 0);
+    lv_obj_set_style_pad_bottom(h, 8, 0);
+    lv_obj_set_style_pad_left(h, 12, 0);
+    lv_obj_set_style_border_color(h, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
+    lv_obj_set_style_border_opa(h, 40, 0);
+    lv_obj_set_style_border_width(h, 1, 0);
+    lv_obj_set_style_border_side(h, LV_BORDER_SIDE_BOTTOM, 0);
+    return h;
+}
+
+lv_obj_t* MenuScreen::create_flat_toggle_row(lv_obj_t* parent, const char* text, lv_obj_t** out_toggle) {
+    lv_obj_t* row = lv_obj_create(parent);
+    style_flat_row(row);
+    lv_obj_set_layout(row, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_t* lbl = lv_label_create(row);
+    lv_label_set_text(lbl, text);
+    lv_obj_set_flex_grow(lbl, 1);
+    lv_label_set_long_mode(lbl, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
+    lv_obj_clear_flag(lbl, LV_OBJ_FLAG_CLICKABLE);
+
+    *out_toggle = lv_switch_create(row);
+    lv_obj_set_size(*out_toggle, 56, 32);
+    lv_obj_set_ext_click_area(*out_toggle, 20);
+    lv_obj_set_style_bg_color(*out_toggle, lv_color_hex(THEME_COLOR_SUCCESS),
+                              LV_PART_INDICATOR | LV_STATE_CHECKED);
+    return row;
+}
+
+lv_obj_t* MenuScreen::create_flat_slider_row(lv_obj_t* parent, const char* text,
+                                             lv_obj_t** out_label, lv_obj_t** out_slider,
+                                             lv_color_t color, uint32_t min, uint32_t max) {
+    lv_obj_t* row = lv_obj_create(parent);
+    style_flat_row(row);
+    lv_obj_set_layout(row, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_gap(row, 14, 0);
+
+    *out_label = lv_label_create(row);
+    lv_label_set_text(*out_label, text);
+    lv_obj_set_style_text_font(*out_label, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(*out_label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
+
+    *out_slider = lv_slider_create(row);
+    lv_obj_set_width(*out_slider, LV_PCT(100));
+    lv_obj_set_height(*out_slider, 14);
+    lv_obj_set_ext_click_area(*out_slider, 20);
+    lv_slider_set_range(*out_slider, min, max);
+    lv_obj_set_style_bg_color(*out_slider, lv_color_hex(THEME_COLOR_NEUTRAL), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(*out_slider, color, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(*out_slider, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), LV_PART_KNOB);
+    return row;
+}
+
+lv_obj_t* MenuScreen::create_flat_action_button(lv_obj_t* parent, const char* text, lv_color_t color) {
+    lv_obj_t* btn = lv_btn_create(parent);
+    lv_obj_set_width(btn, LV_PCT(92));
+    lv_obj_set_height(btn, 64);
+    lv_obj_set_style_radius(btn, 16, 0);
+    lv_obj_set_style_margin_top(btn, 14, 0);
+    // Outlined style: transparent fill, colored border + label; fills on press.
+    lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_color(btn, color, 0);
+    lv_obj_set_style_border_width(btn, 2, 0);
+    lv_obj_set_style_border_opa(btn, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(btn, color, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(btn, 80, LV_STATE_PRESSED);
+
+    lv_obj_t* lbl = lv_label_create(btn);
+    lv_label_set_text(lbl, text);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(lbl, color, 0);
+    lv_obj_center(lbl);
+    return btn;
+}
+
 void MenuScreen::create_info_page(lv_obj_t* parent) {
     lv_obj_set_layout(parent, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
@@ -374,20 +483,28 @@ void MenuScreen::create_bluetooth_page(lv_obj_t* parent) {
     lv_obj_set_scroll_dir(parent, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
 
-    create_toggle_row(parent, "Enabled", &ble_toggle);
-    create_toggle_row(parent, "Startup", &ble_startup_toggle);
+    create_flat_toggle_row(parent, "Enabled", &ble_toggle);
+    create_flat_toggle_row(parent, "Startup", &ble_startup_toggle);
 
-    // BLE Status label
+    create_section_header(parent, "Status");
+
+    // BLE Status label (left-aligned, full width)
     ble_status_label = lv_label_create(parent);
     lv_label_set_text(ble_status_label, "Bluetooth: Disabled");
-    lv_obj_set_style_text_font(ble_status_label, &lv_font_montserrat_24, 0);
+    lv_obj_set_width(ble_status_label, LV_PCT(100));
+    lv_obj_set_style_pad_left(ble_status_label, 12, 0);
+    lv_obj_set_style_pad_top(ble_status_label, 10, 0);
+    lv_obj_set_style_text_font(ble_status_label, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(ble_status_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
     lv_obj_clear_flag(ble_status_label, LV_OBJ_FLAG_SCROLLABLE);
 
     // BLE Timer label
     ble_timer_label = lv_label_create(parent);
     lv_label_set_text(ble_timer_label, "");
-    lv_obj_set_style_text_font(ble_timer_label, &lv_font_montserrat_24, 0);
+    lv_obj_set_width(ble_timer_label, LV_PCT(100));
+    lv_obj_set_style_pad_left(ble_timer_label, 12, 0);
+    lv_obj_set_style_pad_top(ble_timer_label, 6, 0);
+    lv_obj_set_style_text_font(ble_timer_label, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(ble_timer_label, lv_color_hex(THEME_COLOR_WARNING), 0);
     lv_obj_clear_flag(ble_timer_label, LV_OBJ_FLAG_SCROLLABLE);
 
@@ -410,26 +527,32 @@ void MenuScreen::create_wifi_page(lv_obj_t* parent) {
     lv_obj_set_scroll_dir(parent, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
 
-    create_toggle_row(parent, "Enabled", &wifi_enable_toggle);
-    create_toggle_row(parent, "Startup", &wifi_startup_toggle);
-
+    // Status block on top: left-aligned, gold, stacked (no room side-by-side).
+    create_section_header(parent, "Status");
     auto make_status_label = [parent](lv_obj_t** out, const char* initial) {
         *out = lv_label_create(parent);
         lv_label_set_text(*out, initial);
-        lv_obj_set_style_text_font(*out, &lv_font_montserrat_24, 0);
-        lv_obj_set_style_text_color(*out, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
+        lv_obj_set_width(*out, LV_PCT(100));
+        lv_obj_set_style_pad_left(*out, 12, 0);
+        lv_obj_set_style_pad_top(*out, 6, 0);
+        lv_obj_set_style_text_font(*out, &lv_font_montserrat_28, 0);
+        lv_obj_set_style_text_color(*out, lv_color_hex(THEME_COLOR_WARNING), 0);
+        lv_label_set_long_mode(*out, LV_LABEL_LONG_SCROLL_CIRCULAR);
         lv_obj_clear_flag(*out, LV_OBJ_FLAG_SCROLLABLE);
     };
     make_status_label(&wifi_status_label, "Status: Off");
     make_status_label(&wifi_ssid_label, "SSID: -");
     make_status_label(&wifi_ip_label, "IP: -");
 
+    // Connection toggles
+    create_section_header(parent, "Connection");
+    create_flat_toggle_row(parent, "Enabled", &wifi_enable_toggle);
+    create_flat_toggle_row(parent, "Startup", &wifi_startup_toggle);
+
     // Management actions. Full SSID/password entry happens via the web interface;
     // on the small touch screen we expose status plus the common actions.
-    wifi_setup_button = create_menu_item(parent, "Start setup AP");
-    wifi_forget_button = create_menu_item(parent, "Forget network");
-    lv_obj_add_flag(wifi_setup_button, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(wifi_forget_button, LV_OBJ_FLAG_CLICKABLE);
+    wifi_setup_button = create_flat_action_button(parent, "Start setup AP", lv_color_hex(THEME_COLOR_ACCENT));
+    wifi_forget_button = create_flat_action_button(parent, "Forget network", lv_color_hex(THEME_COLOR_WARNING));
 
     using ET = EventBridgeLVGL::EventType;
     if (wifi_enable_toggle) {
@@ -496,8 +619,8 @@ void MenuScreen::create_display_page(lv_obj_t* parent) {
     lv_obj_set_scroll_dir(parent, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
 
-    create_slider_row(parent, "Brightness", &brightness_normal_label, &brightness_normal_slider);
-    create_slider_row(parent, "Screensaver", &brightness_screensaver_label, &brightness_screensaver_slider, lv_color_hex(THEME_COLOR_WARNING));
+    create_flat_slider_row(parent, "Brightness", &brightness_normal_label, &brightness_normal_slider);
+    create_flat_slider_row(parent, "Screensaver", &brightness_screensaver_label, &brightness_screensaver_slider, lv_color_hex(THEME_COLOR_WARNING));
 
     // Register events for the sliders (done here because widgets are created lazily)
     using ET = EventBridgeLVGL::EventType;
@@ -528,87 +651,71 @@ static void grinder_purge_mode_callback(int selected_index, void* user_data) {
     EventBridgeLVGL::handle_event(EventBridgeLVGL::EventType::GRINDER_PURGE_MODE_RADIO_BUTTON, nullptr);
 }
 
+// Grind becomes a category list (like Tools/Settings/System): three nav rows,
+// each opening its own sub-page. Back returns here.
 void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
     lv_obj_set_layout(parent, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(parent, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_all(parent, 0, 0);
+    lv_obj_set_style_pad_row(parent, 0, 0);
+    lv_obj_set_style_pad_hor(parent, 6, 0);
+    lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_add_flag(parent, LV_OBJ_FLAG_SCROLL_MOMENTUM);
+    lv_obj_add_flag(parent, LV_OBJ_FLAG_SCROLL_ELASTIC);
 
-    // Enable vertical scrolling on the grind mode page
+    // Build the three sub-pages.
+    grind_mode_sub_page = lv_menu_page_create(menu, "Mode");
+    create_grind_mode_sub_page(grind_mode_sub_page);
+    grind_automation_page = lv_menu_page_create(menu, "Automation");
+    create_grind_automation_page(grind_automation_page);
+    grind_purging_page = lv_menu_page_create(menu, "Purging");
+    create_grind_purging_page(grind_purging_page);
+
+    // Nav rows -> sub-pages.
+    lv_obj_t* r;
+    r = create_hub_row(parent, &gbw_ic_tune, "Mode", nullptr, HUB_NAV, nullptr);
+    lv_menu_set_load_page_event(menu, r, grind_mode_sub_page);
+    r = create_hub_row(parent, &gbw_ic_gear, "Automation", nullptr, HUB_NAV, nullptr);
+    lv_menu_set_load_page_event(menu, r, grind_automation_page);
+    r = create_hub_row(parent, &gbw_ic_scale, "Purging", nullptr, HUB_NAV, nullptr);
+    lv_menu_set_load_page_event(menu, r, grind_purging_page);
+}
+
+void MenuScreen::create_grind_mode_sub_page(lv_obj_t* parent) {
+    lv_obj_set_layout(parent, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(parent, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scroll_dir(parent, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
 
-    // Mode Selection separator/label
-    create_separator(parent, "Mode Selection");
-
-    // Radio button group for grind mode selection at top
+    create_section_header(parent, "Mode Selection");
     const char* grind_modes[] = {"Weight", "Time"};
     grind_mode_radio_group = create_radio_button_group(
-        parent,
-        grind_modes,
-        2,
-        LV_FLEX_FLOW_ROW,
-        0,  // Weight initially selected
-        135, 100,  // Width, Height
-        grind_mode_callback,
-        this
-    );
+        parent, grind_modes, 2, LV_FLEX_FLOW_ROW, 0, 135, 100, grind_mode_callback, this);
 
-    // Descriptive label for swipe functionality
-    lv_obj_t* swipe_desc_label = lv_label_create(parent);
-    lv_label_set_text(swipe_desc_label, "Enable swiping vertically to switch between Weight/Time modes");
-    lv_obj_set_style_text_font(swipe_desc_label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(swipe_desc_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
-    lv_obj_set_style_margin_bottom(swipe_desc_label, 10, 0);
-    lv_label_set_long_mode(swipe_desc_label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(swipe_desc_label, 260);
+    create_description_label(parent, "Enable swiping vertically to switch between Weight/Time modes.");
+    create_flat_toggle_row(parent, "Swipe", &grind_mode_swipe_toggle);
 
-    // Swipe toggle using existing pattern
-    create_toggle_row(parent, "Swipe", &grind_mode_swipe_toggle);
-
-    // Automatic actions section
-    create_separator(parent, "Automation");
-    create_description_label(parent, "Start the selected profile as soon as the cup lands on the scale.");
-    create_toggle_row(parent, "Start", &auto_start_toggle);
-    create_description_label(parent, "Exit the completion screen once that cup weight drops away.");
-    create_toggle_row(parent, "Return", &auto_return_toggle);
-
-    // Grinder Purging section
-    create_separator(parent, "Purging");
-    create_description_label(parent, "Decide what do do with the grinded coffee after the grinder is primed.");
-
-    // Radio button group for grinder purge mode (Keep/Remove)
-    const char* grinder_purge_modes[] = {"Keep", "Remove"};
-    grinder_purge_mode_radio_group = create_radio_button_group(
-        parent,
-        grinder_purge_modes,
-        2,
-        LV_FLEX_FLOW_ROW,
-        1,  // Purge initially selected (index 1)
-        135, 100,  // Width, Height
-        grinder_purge_mode_callback,
-        this
-    );
-
-    create_description_label(parent, "Purge amount is a minimum target, not an exact goal.");
-
-    // Slider for grinder purge amount (uses kPurgeSliderScale for resolution)
-    const uint32_t slider_min_units = static_cast<uint32_t>(GRIND_PURGE_AMOUNT_MIN_G * kPurgeSliderScale + 0.5f);
-    const uint32_t slider_max_units = static_cast<uint32_t>(GRIND_PURGE_AMOUNT_MAX_G * kPurgeSliderScale + 0.5f);
-    create_slider_row(parent, "Amount", &grinder_purge_amount_label, &grinder_purge_amount_slider,
-                     lv_color_hex(THEME_COLOR_ACCENT), slider_min_units, slider_max_units);
-
-    create_description_label(parent, "Set how long grounds stay fresh before showing purge prompt.");
-
-    // Slider for grind freshness hours (discrete steps: 0.5, 1, 2, 3, 4, 8, 12, 24, 48)
-    create_slider_row(parent, "Freshness", &grind_freshness_hours_label, &grind_freshness_hours_slider,
-                     lv_color_hex(THEME_COLOR_ACCENT), 0, 8);  // 9 positions (0-8)
-
-    // Register events for the toggles (done here because widgets are created lazily)
     using ET = EventBridgeLVGL::EventType;
     if (grind_mode_swipe_toggle) {
         lv_obj_add_event_cb(grind_mode_swipe_toggle, EventBridgeLVGL::dispatch_event, LV_EVENT_VALUE_CHANGED,
                            reinterpret_cast<void*>(static_cast<intptr_t>(ET::GRIND_MODE_SWIPE_TOGGLE)));
     }
+}
+
+void MenuScreen::create_grind_automation_page(lv_obj_t* parent) {
+    lv_obj_set_layout(parent, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(parent, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_scroll_dir(parent, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
+
+    create_description_label(parent, "Start the selected profile as soon as the cup lands on the scale.");
+    create_flat_toggle_row(parent, "Start", &auto_start_toggle);
+    create_description_label(parent, "Exit the completion screen once that cup weight drops away.");
+    create_flat_toggle_row(parent, "Return", &auto_return_toggle);
+
+    using ET = EventBridgeLVGL::EventType;
     if (auto_start_toggle) {
         lv_obj_add_event_cb(auto_start_toggle, EventBridgeLVGL::dispatch_event, LV_EVENT_VALUE_CHANGED,
                            reinterpret_cast<void*>(static_cast<intptr_t>(ET::AUTO_START_TOGGLE)));
@@ -617,6 +724,32 @@ void MenuScreen::create_grind_mode_page(lv_obj_t* parent) {
         lv_obj_add_event_cb(auto_return_toggle, EventBridgeLVGL::dispatch_event, LV_EVENT_VALUE_CHANGED,
                            reinterpret_cast<void*>(static_cast<intptr_t>(ET::AUTO_RETURN_TOGGLE)));
     }
+}
+
+void MenuScreen::create_grind_purging_page(lv_obj_t* parent) {
+    lv_obj_set_layout(parent, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(parent, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_scroll_dir(parent, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
+
+    create_section_header(parent, "Mode");
+    create_description_label(parent, "Decide what to do with the grinded coffee after the grinder is primed.");
+    const char* grinder_purge_modes[] = {"Keep", "Remove"};
+    grinder_purge_mode_radio_group = create_radio_button_group(
+        parent, grinder_purge_modes, 2, LV_FLEX_FLOW_ROW, 1, 135, 100, grinder_purge_mode_callback, this);
+
+    create_description_label(parent, "Purge amount is a minimum target, not an exact goal.");
+    const uint32_t slider_min_units = static_cast<uint32_t>(GRIND_PURGE_AMOUNT_MIN_G * kPurgeSliderScale + 0.5f);
+    const uint32_t slider_max_units = static_cast<uint32_t>(GRIND_PURGE_AMOUNT_MAX_G * kPurgeSliderScale + 0.5f);
+    create_flat_slider_row(parent, "Amount", &grinder_purge_amount_label, &grinder_purge_amount_slider,
+                           lv_color_hex(THEME_COLOR_ACCENT), slider_min_units, slider_max_units);
+
+    create_description_label(parent, "Set how long grounds stay fresh before showing purge prompt.");
+    create_flat_slider_row(parent, "Freshness", &grind_freshness_hours_label, &grind_freshness_hours_slider,
+                           lv_color_hex(THEME_COLOR_ACCENT), 0, 8);  // 9 positions (0-8)
+
+    using ET = EventBridgeLVGL::EventType;
     if (grinder_purge_amount_slider) {
         lv_obj_add_event_cb(grinder_purge_amount_slider, EventBridgeLVGL::dispatch_event, LV_EVENT_VALUE_CHANGED,
                            reinterpret_cast<void*>(static_cast<intptr_t>(ET::GRINDER_PURGE_AMOUNT_SLIDER)));
@@ -676,20 +809,19 @@ void MenuScreen::create_data_page(lv_obj_t* parent) {
 
     create_description_label(parent, "Saved grind logs stored on the grinder for export/analysis.");
 
-    create_toggle_row(parent, "Logging", &logging_toggle);
+    create_flat_toggle_row(parent, "Logging", &logging_toggle);
 
     // Log data section
-    create_separator(parent, "Log Data");
+    create_section_header(parent, "Log Data");
     create_data_label(parent, "Sessions:", &sessions_label);
     create_data_label(parent, "Events:", &events_label);
     create_data_label(parent, "Metrics:", &measurements_label);
 
-    // Reset separator
-    create_separator(parent, "Reset");
+    // Reset section
+    create_section_header(parent, "Reset");
 
-    purge_button = create_button(parent, "Purge Logs", lv_color_hex(THEME_COLOR_WARNING));
-    lv_obj_set_style_margin_bottom(purge_button, 10, 0);
-    reset_button = create_button(parent, "Factory Reset", lv_color_hex(THEME_COLOR_ERROR));
+    purge_button = create_flat_action_button(parent, "Purge Logs", lv_color_hex(THEME_COLOR_WARNING));
+    reset_button = create_flat_action_button(parent, "Factory Reset", lv_color_hex(THEME_COLOR_ERROR));
 
     // Register events for the toggle and buttons (done here because widgets are created lazily)
     using ET = EventBridgeLVGL::EventType;
@@ -748,8 +880,8 @@ void MenuScreen::create_diagnostics_page(lv_obj_t* parent) {
     lv_obj_set_scroll_dir(parent, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
 
-    // Load Cell Status separator
-    create_separator(parent, "Load Cell Status");
+    // Load Cell Status section
+    create_section_header(parent, "Load Cell Status");
 
     // Status indicator
     create_data_label(parent, "Status:", &diag_status_label);
@@ -768,11 +900,10 @@ void MenuScreen::create_diagnostics_page(lv_obj_t* parent) {
     lv_obj_set_width(diag_info_label, 260);
     lv_obj_add_flag(diag_info_label, LV_OBJ_FLAG_HIDDEN); // Hidden by default
 
-    diag_reset_button = create_button(parent, "Reset Diagnostics", lv_color_hex(THEME_COLOR_WARNING));
-    lv_obj_set_style_margin_bottom(diag_reset_button, 10, 0);
+    diag_reset_button = create_flat_action_button(parent, "Reset Diagnostics", lv_color_hex(THEME_COLOR_WARNING));
 
-    // Noise Floor separator
-    create_separator(parent, "Noise Floor");
+    // Noise Floor section
+    create_section_header(parent, "Noise Floor");
 
     // Std dev readings (moved from System Info) - stacked for precision values
     create_data_label(parent, "Std Dev (g):", &diag_std_dev_g_label);
@@ -788,8 +919,8 @@ void MenuScreen::create_diagnostics_page(lv_obj_t* parent) {
     lv_label_set_long_mode(cal_info, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(cal_info, 260);
 
-    // Motor Response separator
-    create_separator(parent, "Motor Response");
+    // Motor Response section
+    create_section_header(parent, "Motor Response");
 
     // Motor latency
     create_data_label(parent, "Motor Latency:", &diag_motor_latency_label, true);
@@ -1208,72 +1339,6 @@ void MenuScreen::update_logging_toggle() {
     } else {
         lv_obj_clear_state(logging_toggle, LV_STATE_CHECKED);
     }
-}
-
-lv_obj_t* MenuScreen::create_menu_item(lv_obj_t* parent, const char* text) {
-    lv_obj_t* cont = lv_menu_cont_create(parent);
-    style_as_button(cont);
-    lv_obj_set_style_margin_bottom(cont, 10, 0);
-
-    // Set layout
-    lv_obj_set_layout(cont, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-
-    lv_obj_t* label = lv_label_create(cont);
-    lv_label_set_text(label, text);
-
-    lv_obj_t* chevron = lv_label_create(cont);
-    lv_label_set_text(chevron, LV_SYMBOL_RIGHT);
-    lv_obj_set_style_text_color(chevron, lv_color_hex(THEME_COLOR_SECONDARY), 0);
-
-    return cont;
-}
-
-lv_obj_t* MenuScreen::create_toggle_row(lv_obj_t* parent, const char* text, lv_obj_t** out_toggle) {
-    lv_obj_t* row_container = lv_obj_create(parent);
-    style_as_button(row_container);
-    lv_obj_set_style_margin_bottom(row_container, 10, 0);
-
-    // Set layout
-    lv_obj_set_layout(row_container, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(row_container, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row_container, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-
-    lv_obj_t* label = lv_label_create(row_container);
-    lv_label_set_text(label, text);
-
-    *out_toggle = lv_switch_create(row_container);
-    lv_obj_set_size(*out_toggle, 80, 40);
-    lv_obj_set_ext_click_area(*out_toggle, 20);
-    
-    return row_container;
-}
-
-
-lv_obj_t* MenuScreen::create_slider_row(lv_obj_t* parent, const char* text, lv_obj_t** label, lv_obj_t** slider, lv_color_t slider_color, uint32_t min, uint32_t max) {
-    lv_obj_t* row_container = lv_obj_create(parent);
-    style_as_button(row_container, 260, LV_SIZE_CONTENT);
-    lv_obj_set_style_margin_bottom(row_container, 10, 0);
-    // Set layout
-
-    lv_obj_set_layout(row_container, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(row_container, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(row_container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_gap(row_container, 14, 0);
-    lv_obj_set_style_pad_all(row_container, 20, 0);
-
-    *label = lv_label_create(row_container);
-    lv_label_set_text(*label, text);
-
-    *slider = lv_slider_create(row_container);
-    lv_obj_set_size(*slider, 220, 40);
-    lv_obj_set_ext_click_area(*slider, 20);
-    lv_slider_set_range(*slider, min, max);
-    lv_obj_set_style_bg_color(*slider, lv_color_hex(THEME_COLOR_BACKGROUND), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(*slider, slider_color, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(*slider, LV_OPA_TRANSP, LV_PART_KNOB);
-    return row_container;
 }
 
 lv_obj_t* MenuScreen::create_static_data_label(lv_obj_t* parent, const char* name, const char* value) {

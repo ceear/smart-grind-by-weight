@@ -16,7 +16,10 @@ private:
     lv_obj_t* bluetooth_page;
     lv_obj_t* wifi_page;
     lv_obj_t* display_page;
-    lv_obj_t* grind_mode_page;
+    lv_obj_t* grind_mode_page;        // Grind category list (nav -> the 3 sub-pages)
+    lv_obj_t* grind_mode_sub_page;    // Mode (Weight/Time + swipe)
+    lv_obj_t* grind_automation_page;  // Automation (start/return)
+    lv_obj_t* grind_purging_page;     // Purging (mode + amount + freshness)
     lv_obj_t* data_page;
     lv_obj_t* stats_page;
     lv_obj_t* diagnostics_page;
@@ -182,23 +185,29 @@ private:
     lv_obj_t* create_hub_row(lv_obj_t* list, const lv_image_dsc_t* icon,
                              const char* label, const char* sub, HubRowKind kind,
                              lv_obj_t** out_control, lv_obj_t** out_sub_label = nullptr);
+    // Flat settings kit (matches the hub-row design language: flat on black,
+    // hairline bottom dividers, montserrat_28). Used by the detail sub-pages.
+    lv_obj_t* create_section_header(lv_obj_t* parent, const char* text);
+    lv_obj_t* create_flat_toggle_row(lv_obj_t* parent, const char* text, lv_obj_t** out_toggle);
+    lv_obj_t* create_flat_slider_row(lv_obj_t* parent, const char* text,
+                                     lv_obj_t** out_label, lv_obj_t** out_slider,
+                                     lv_color_t color = lv_color_hex(THEME_COLOR_ACCENT),
+                                     uint32_t min = 0, uint32_t max = 100);
+    lv_obj_t* create_flat_action_button(lv_obj_t* parent, const char* text, lv_color_t color);
     void create_menu_ui();
     void create_info_page(lv_obj_t* parent);
     void create_bluetooth_page(lv_obj_t* parent);
     void create_wifi_page(lv_obj_t* parent);
     void create_display_page(lv_obj_t* parent);
     void create_grind_mode_page(lv_obj_t* parent);
+    void create_grind_mode_sub_page(lv_obj_t* parent);
+    void create_grind_automation_page(lv_obj_t* parent);
+    void create_grind_purging_page(lv_obj_t* parent);
     void create_scale_page(lv_obj_t* parent);
     void create_data_page(lv_obj_t* parent);
     void create_stats_page(lv_obj_t* parent);
     void create_diagnostics_page(lv_obj_t* parent);
     lv_obj_t* create_separator(lv_obj_t* parent, const char* text = nullptr);
-    lv_obj_t* create_menu_item(lv_obj_t* parent, const char* text);
-    lv_obj_t *create_toggle_row(lv_obj_t *parent, const char *text,lv_obj_t **out_toggle);
-    lv_obj_t *create_slider_row(lv_obj_t *parent, const char *text,
-                                lv_obj_t **label, lv_obj_t **slider,
-                                lv_color_t slider_color = lv_color_hex(THEME_COLOR_ACCENT),
-                                uint32_t min = 0, uint32_t max = 100);
     lv_obj_t *create_static_data_label(lv_obj_t *parent, const char *name,
                                        const char *value);
     lv_obj_t *create_data_label(lv_obj_t *parent, const char *name,

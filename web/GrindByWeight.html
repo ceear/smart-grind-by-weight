@@ -3,382 +3,226 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GrindByWeight</title>
+<meta name="theme-color" content="#101510">
+<title>Smart Grind</title>
 <style>
-/* ===== tokens + theme (system aware, manual toggle) ===== */
-:root{
-  --bg:#f4f5f7;--surface:#fff;--text:#14161a;--muted:#6b7280;--line:#e7e9ee;
-  --field:#f1f3f6;--field-border:#e2e5ea;--track:#dfe3e9;
-  --accent:#0d96b8;--accent-press:#0b7f9c;--accent-fg:#fff;--accent-soft:rgba(13,150,184,.12);
-  --ok:#0f9d63;--warn:#b8741a;--danger:#d83a3a;
-  --shadow:0 1px 2px rgba(20,30,45,.05),0 8px 24px rgba(20,30,45,.06);--radius:16px;
-  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-}
-@media(prefers-color-scheme:dark){:root{
-  --bg:#0d0e11;--surface:#17191d;--text:#f2f4f7;--muted:#9aa1ac;--line:#2a2e35;
-  --field:#121418;--field-border:#2c3139;--track:#2c3139;
-  --accent:#2bc0e0;--accent-press:#4dcde9;--accent-fg:#05131a;--accent-soft:rgba(43,192,224,.16);
-  --ok:#33d39a;--warn:#e0a64a;--danger:#f06a6a;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px rgba(0,0,0,.35);
-}}
-:root[data-theme=light]{--bg:#f4f5f7;--surface:#fff;--text:#14161a;--muted:#6b7280;--line:#e7e9ee;--field:#f1f3f6;--field-border:#e2e5ea;--track:#dfe3e9;--accent:#0d96b8;--accent-press:#0b7f9c;--accent-fg:#fff;--accent-soft:rgba(13,150,184,.12);--ok:#0f9d63;--warn:#b8741a;--danger:#d83a3a;--shadow:0 1px 2px rgba(20,30,45,.05),0 8px 24px rgba(20,30,45,.06)}
-:root[data-theme=dark]{--bg:#0d0e11;--surface:#17191d;--text:#f2f4f7;--muted:#9aa1ac;--line:#2a2e35;--field:#121418;--field-border:#2c3139;--track:#2c3139;--accent:#2bc0e0;--accent-press:#4dcde9;--accent-fg:#05131a;--accent-soft:rgba(43,192,224,.16);--ok:#33d39a;--warn:#e0a64a;--danger:#f06a6a;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px rgba(0,0,0,.35)}
-
+:root{--bg:#f3f5ef;--surface:#fbfcf8;--card:#fff;--raised:#edf2e9;--text:#1b241b;--muted:#657064;--line:#d8e0d4;--accent:#527d42;--accent2:#39745b;--danger:#b8453f;--warning:#9a681c;--shadow:0 18px 45px #24352118;--radius:18px}
+@media(prefers-color-scheme:dark){:root{--bg:#101510;--surface:#171d17;--card:#202820;--raised:#293329;--text:#f3f7ef;--muted:#aab5a6;--line:#364336;--accent:#9bc47b;--accent2:#6fa277;--danger:#e2766d;--warning:#e2b86d;--shadow:0 18px 50px #0005}}
+:root[data-theme=light]{--bg:#f3f5ef;--surface:#fbfcf8;--card:#fff;--raised:#edf2e9;--text:#1b241b;--muted:#657064;--line:#d8e0d4;--accent:#527d42;--accent2:#39745b;--danger:#b8453f;--warning:#9a681c;--shadow:0 18px 45px #24352118}
+:root[data-theme=dark]{--bg:#101510;--surface:#171d17;--card:#202820;--raised:#293329;--text:#f3f7ef;--muted:#aab5a6;--line:#364336;--accent:#9bc47b;--accent2:#6fa277;--danger:#e2766d;--warning:#e2b86d;--shadow:0 18px 50px #0005}
 *{box-sizing:border-box}
-html{color-scheme:light dark}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s;padding-bottom:86px}
-
-input[type=text],input[type=password],input[type=number],select{width:100%;font:inherit;color:var(--text);background:var(--field);border:1px solid var(--field-border);border-radius:11px;padding:12px 13px;transition:border-color .15s,box-shadow .15s}
-input::placeholder{color:var(--muted)}
-input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
-select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 51%,calc(100% - 13px) 51%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:34px;cursor:pointer}
-input[type=file]{width:100%;font:inherit;color:var(--muted);font-size:14px}
-input[type=file]::file-selector-button{font:inherit;font-weight:600;margin-right:12px;padding:9px 14px;border:1px solid var(--field-border);border-radius:10px;background:var(--field);color:var(--text);cursor:pointer}
-label{display:block}
-
-.btn{appearance:none;border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:600;cursor:pointer;color:var(--accent-fg);background:var(--accent);transition:background .15s,transform .05s;width:100%}
-.btn:hover{background:var(--accent-press)}.btn:active{transform:translateY(1px)}
-.btn--ghost{background:var(--field);color:var(--text);border:1px solid var(--field-border)}.btn--ghost:hover{background:var(--bg)}
-.btn--danger{background:transparent;color:var(--danger);border:1px solid var(--field-border)}
-.btn-row{display:flex;gap:10px;flex-wrap:wrap}.btn-row .btn{flex:1 1 140px}
-
-.msg{font-size:13.5px;color:var(--muted);margin:10px 0 0;min-height:1.2em}
-.msg--ok{color:var(--ok);font-weight:600}.msg--warn{color:var(--warn);font-weight:600}
-
-.switch{position:relative;display:inline-flex;width:48px;height:29px;flex:none}
-.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:2}
-.switch .track{position:absolute;inset:0;background:var(--track);border-radius:999px;transition:background .2s}
-.switch .knob{position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .2s cubic-bezier(.3,1.3,.5,1)}
-.switch input:checked~.track{background:var(--accent)}
-.switch input:checked~.knob{transform:translateX(19px)}
-.switch input:focus-visible~.track{box-shadow:0 0 0 4px var(--accent-soft)}
-
-.range{position:relative;padding-top:34px}
-.range input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:24px;margin:0;background:transparent;cursor:pointer;--val-pct:0%}
-.range input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(to right,var(--accent) var(--val-pct),var(--track) var(--val-pct))}
-.range input[type=range]::-moz-range-track{height:6px;border-radius:999px;background:var(--track)}
-.range input[type=range]::-moz-range-progress{height:6px;border-radius:999px;background:var(--accent)}
-.range input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--surface);border:1px solid var(--field-border);box-shadow:0 1px 4px rgba(0,0,0,.2)}
-.range input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--surface);border:1px solid var(--field-border);box-shadow:0 1px 4px rgba(0,0,0,.2)}
-.range input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--accent-soft)}
-.bubble{position:absolute;top:0;left:0;transform:translateX(-50%);background:var(--accent);color:var(--accent-fg);font-size:12px;font-weight:700;padding:3px 9px;border-radius:8px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
-.bubble::after{content:"";position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);border:4px solid transparent;border-top-color:var(--accent);border-bottom:0}
-
-.wifi-bars{display:inline-flex;align-items:flex-end;gap:3px;height:22px}
-.wifi-bars .bar{width:5px;border-radius:2px;background:var(--track);transition:background .2s}
-.wifi-bars .bar:nth-child(1){height:28%}.wifi-bars .bar:nth-child(2){height:50%}.wifi-bars .bar:nth-child(3){height:74%}.wifi-bars .bar:nth-child(4){height:100%}
-.wifi-bars .bar.on{background:var(--accent)}
-.wifi-bars[data-state=ap] .bar.on{background:var(--warn)}
-.wifi-bars[data-state=off] .bar.on{background:var(--danger)}
-.pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px;line-height:1}
-.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
-.pill[data-state=on]{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
-.pill[data-state=off]{color:var(--danger);background:color-mix(in srgb,var(--danger) 13%,transparent)}
-.pill[data-state=ap]{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
-
-.theme-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer;flex:none;transition:background .15s}
-.theme-btn:hover{background:var(--field)}
-
-/* ===== layout (bottom-bar navigation) ===== */
-.wrap{max-width:540px;margin:0 auto;padding:0 18px 30px}
-.topbar{position:sticky;top:0;z-index:5;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:22px 2px 16px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.topbar .brand{font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.topbar h1{margin:2px 0 0;font-size:27px;font-weight:700;letter-spacing:-.02em}
-.sec-label{font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:22px 16px 9px}
-.panel>.sec-label:first-child{margin-top:6px}
-.group{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
-.group+.group{margin-top:14px}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;transition:background .2s,color .2s;padding-bottom:92px}
+button,input,select{font:inherit}
+.shell{width:min(720px,100%);margin:auto;padding:0 18px 40px}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 2px 14px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(16px)}
+.topbar .brand{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.topbar h1{margin:2px 0 0;font-size:25px;font-weight:800;letter-spacing:-.03em}
+.iconbtn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer;flex:none;font-size:17px}
+.iconbtn:hover{background:var(--raised)}
 .panel[hidden]{display:none}
-.row{position:relative;display:flex;align-items:center;gap:14px;padding:14px 16px}
-.row:not(:first-child)::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--line)}
-.row--stack{flex-direction:column;align-items:stretch;gap:11px}
-.rl{flex:1;min-width:0}.rt{font-size:16px;font-weight:500}.rd{display:block;font-size:13px;color:var(--muted);margin-top:2px}
-.row--stack .rt{font-weight:600}
-.hero{display:flex;align-items:center;gap:14px;padding:16px}
-.hero .wifi-bars{height:26px}.hero .info{flex:1;min-width:0}
-.hero .ssid{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hero .ip{font-size:13.5px;color:var(--muted);font-family:var(--mono);margin-top:2px}
-.kvlist .kv{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px}
-.kvlist .kv::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--line)}
-.kvlist .k{color:var(--muted);font-size:14.5px}.kvlist .v{font-size:14.5px;text-align:right;word-break:break-word}
-.kvlist .v.mono{font-family:var(--mono);font-size:13.5px}
-.form-actions{margin-top:18px}.clear-row{margin-top:10px}.hint{font-size:13px;color:var(--muted);margin:10px 16px 0}
-.savebar{margin-top:20px}
-.scanlist{max-height:230px;overflow:auto}
-.scanlist .scanitem{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:13px 16px;font:inherit;color:var(--text);cursor:pointer;text-align:left}
-.scanlist .scanitem:first-child{border-top:0}
-.scanlist .scanitem:hover{background:var(--field)}
-.scanlist .ssid-name{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scanlist .ssid-meta{color:var(--muted);font-size:13px;font-family:var(--mono);flex:none}
-
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:2px;background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:9px 8px calc(9px + env(safe-area-inset-bottom))}
-.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:3px 2px;color:var(--muted);font:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:color .15s}
-.tabbar button svg{width:24px;height:24px}
+.panel{animation:fade .2s ease}
+@keyframes fade{from{opacity:.4;transform:translateY(4px)}}
+.sec-label{font-size:12px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:22px 2px 9px}
+.panel>.sec-label:first-child{margin-top:6px}
+.preview-badge{display:inline-block;margin-left:9px;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--warning);background:color-mix(in srgb,var(--warning) 16%,transparent);border-radius:999px;padding:3px 9px;vertical-align:middle}
+.grid{display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+.cardhead{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.cardhead h2,.cardhead h3{margin:0;letter-spacing:-.02em}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+.metric label{display:block;color:var(--muted);font-size:11.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
+.metric strong{font-size:clamp(22px,4vw,32px);letter-spacing:-.03em}
+.metric small{color:var(--muted)}
+.metrics{grid-template-columns:repeat(3,1fr)}
+.btn{border:0;border-radius:12px;padding:12px 16px;background:var(--accent);color:#12200f;font-weight:800;transition:opacity .15s,transform .05s}
+:root[data-theme=light] .btn,:root:not([data-theme=dark]) .btn{color:#fff}
+.btn:active{transform:translateY(1px)}
+.btn.secondary{background:var(--raised);color:var(--text);border:1px solid var(--line)}
+.btn.danger{background:var(--danger);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{padding:8px 12px;font-size:13px}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+.btn-row .btn{flex:1 1 140px}
+.actions{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+.message{min-height:20px;color:var(--muted);font-size:13.5px}
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:6px 2px 18px}
+.hero .eyebrow{color:var(--accent);font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.hero h1{font-size:clamp(24px,5vw,36px);line-height:1.05;letter-spacing:-.03em;margin:6px 0 2px}
+.hero .sub{color:var(--muted);margin:0;font-size:13.5px}
+.group{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.group+.group{margin-top:12px}
+.row{position:relative;display:flex;align-items:center;gap:14px;padding:13px 15px}
+.row:not(:first-child)::before{content:"";position:absolute;top:0;left:15px;right:0;height:1px;background:var(--line)}
+.row--stack{flex-direction:column;align-items:stretch;gap:9px}
+.rl{flex:1;min-width:0}
+.rt{font-size:15px;font-weight:600}
+.rd{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.kvlist .kv{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 15px}
+.kvlist .kv::before{content:"";position:absolute;top:0;left:15px;right:0;height:1px;background:var(--line)}
+.kvlist .kv:first-child::before{display:none}
+.kvlist .k{color:var(--muted);font-size:13.5px}
+.kvlist .v{font-size:13.5px;text-align:right;word-break:break-word}
+.kvlist .v.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+.check{display:flex;align-items:center;gap:10px;padding:12px 15px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.check input{accent-color:var(--accent);width:18px;height:18px;flex:none}
+.checks{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.field{display:grid;gap:6px}
+.field>span{color:var(--muted);font-size:12px;font-weight:750}
+.input,select{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:11px;padding:10px 12px;outline:none}
+.input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
+.range{display:grid;grid-template-columns:1fr 60px;gap:10px;align-items:center}
+.range input[type=range]{accent-color:var(--accent);width:100%}
+.range output{font-size:13px;font-weight:700;color:var(--accent);text-align:right}
+.formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.savebar{position:sticky;bottom:80px;display:flex;justify-content:flex-end;align-items:center;gap:10px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(14px);padding:12px;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);z-index:10;margin-top:16px}
+.settings-layout{grid-template-columns:150px minmax(0,1fr);align-items:start}
+.settingsnav{position:sticky;top:80px;padding:8px}
+.settingsnav button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--muted);padding:9px 11px;border-radius:10px;font-weight:650;font-size:13.5px}
+.settingsnav button:hover,.settingsnav button.active{background:var(--raised);color:var(--accent)}
+.settingssection{scroll-margin-top:80px;margin-bottom:14px}
+.toast{position:fixed;right:18px;bottom:96px;z-index:50;max-width:340px;background:var(--text);color:var(--bg);border-radius:13px;padding:12px 16px;box-shadow:var(--shadow);transform:translateY(90px);opacity:0;transition:.25s;font-size:13.5px}
+.toast.show{transform:none;opacity:1}
+.toast.error{background:var(--danger);color:#fff}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:2px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:9px 8px calc(9px + env(safe-area-inset-bottom))}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:3px 2px;color:var(--muted);font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+.tabbar button svg{width:23px;height:23px}
 .tabbar button.active{color:var(--accent)}
-.tabbar button .ico{display:grid;place-items:center;width:46px;height:30px;border-radius:999px;transition:background .15s}
-.tabbar button.active .ico{background:var(--accent-soft)}
+.tabbar button .ico{display:grid;place-items:center;width:46px;height:30px;border-radius:999px}
+.tabbar button.active .ico{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+@media(max-width:640px){.metrics,.checks,.formgrid{grid-template-columns:1fr}.settings-layout{grid-template-columns:1fr}.settingsnav{display:none}}
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="shell">
   <header class="topbar">
-    <div>
-      <div class="brand">GrindByWeight</div>
-      <h1 id="navTitle">Status</h1>
-    </div>
-    <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle theme"></button>
+    <div><div class="brand">Smart Grind</div><h1 id="navTitle">Status</h1></div>
+    <button id="themeToggle" class="iconbtn" type="button" aria-label="Toggle theme"></button>
   </header>
-
   <div class="panels">
-    <!-- STATUS -->
-    <section class="panel" data-tab="status">
-      <div class="sec-label">Connection</div>
-      <div class="group">
-        <div class="hero">
-          <div class="wifi-bars" id="wifiIndicator"><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span></div>
-          <div class="info"><div class="ssid" id="wifiSsid">—</div><div class="ip" id="wifiSub"></div></div>
-          <span class="pill" id="statusPill" data-state="off">…</span>
-        </div>
-        <div class="kvlist" id="netList"><div class="kv"><span class="k">Status</span><span class="v">Loading…</span></div></div>
-      </div>
-      <div class="sec-label">System</div>
-      <div class="group"><div class="kvlist" id="sysList"></div></div>
-      <div class="sec-label">Device</div>
-      <div class="group"><div class="kvlist" id="devList"></div></div>
-    </section>
-
-    <!-- WIFI -->
-    <section class="panel" data-tab="wifi" hidden>
-      <div class="sec-label">Available networks</div>
-      <div class="group">
-        <div class="scanlist" id="scanList"><div class="kv" style="padding:13px 16px;color:var(--muted)">Tap scan to search…</div></div>
-      </div>
-      <div class="form-actions"><button id="scanBtn" class="btn btn--ghost" type="button">Scan networks</button></div>
-      <div class="sec-label">Network</div>
-      <form method="post" action="/wifi">
-        <div class="group">
-          <div class="row row--stack"><span class="rt">SSID</span><input name="ssid" id="ssid" type="text" placeholder="Network name" required></div>
-          <div class="row row--stack"><span class="rt">Password</span><input name="password" type="password" autocomplete="current-password" placeholder="••••••••"></div>
-        </div>
-        <div class="form-actions"><button class="btn" type="submit">Save &amp; connect</button></div>
-      </form>
-      <form method="post" action="/wifi/clear" class="clear-row"><button class="btn btn--danger" type="submit">Forget network</button></form>
-    </section>
-
-    <!-- GRINDING -->
-    <section class="panel" data-tab="grind" hidden>
-      <div class="sec-label">Grinding</div>
-      <div class="group">
-        <div class="row row--stack"><span class="rt">Grind mode</span><select id="grind_mode"><option value="0">Weight</option><option value="1">Time</option></select></div>
-        <div class="row row--stack"><span class="rt">Purge mode</span><select id="purge_mode"><option value="0">Keep purge grinds</option><option value="1">Remove purge grinds</option></select></div>
-        <div class="row row--stack"><span class="rt">Purge amount</span><div class="range"><input id="purge_amount_g" type="range" min="0.1" max="2.5" step="0.1"><output class="bubble" id="purge_amount_g_value"></output></div></div>
-        <div class="row row--stack"><span class="rt">Freshness</span><div class="range"><input id="freshness_hours" type="range" min="0.5" max="48" step="0.5"><output class="bubble" id="freshness_hours_value"></output></div></div>
-      </div>
-    </section>
-
-    <!-- DISPLAY -->
-    <section class="panel" data-tab="display" hidden>
-      <div class="sec-label">Display</div>
-      <div class="group">
-        <div class="row row--stack"><span class="rt">Brightness</span><div class="range"><input id="brightness_normal" type="range" min="0.15" max="1" step="0.01"><output class="bubble" id="brightness_normal_value"></output></div></div>
-        <div class="row row--stack"><span class="rt">Screensaver brightness</span><div class="range"><input id="brightness_screensaver" type="range" min="0.15" max="1" step="0.01"><output class="bubble" id="brightness_screensaver_value"></output></div></div>
-      </div>
-    </section>
-
-    <!-- SYSTEM -->
-    <section class="panel" data-tab="system" hidden>
-      <div class="sec-label">Behaviour</div>
-      <div class="group">
-        <div class="row"><div class="rl"><span class="rt">Start WiFi on boot</span></div><label class="switch"><input id="wifi_startup" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
-        <div class="row"><div class="rl"><span class="rt">Start Bluetooth on boot</span></div><label class="switch"><input id="ble_startup" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
-        <div class="row"><div class="rl"><span class="rt">Swipe mode switching</span></div><label class="switch"><input id="swipe_enabled" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
-        <div class="row"><div class="rl"><span class="rt">Start on cup</span><span class="rd">Begin grinding when a cup is placed</span></div><label class="switch"><input id="auto_start" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
-        <div class="row"><div class="rl"><span class="rt">Return on cup removal</span></div><label class="switch"><input id="auto_return" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
-        <div class="row"><div class="rl"><span class="rt">Grind logging</span></div><label class="switch"><input id="logging_enabled" type="checkbox"><span class="track"></span><span class="knob"></span></label></div>
-      </div>
-      <div class="sec-label">Firmware update</div>
-      <form method="post" action="/ota" enctype="multipart/form-data">
-        <div class="group"><div class="row row--stack"><input type="file" name="firmware" accept=".bin" required><button class="btn" type="submit">Upload firmware</button></div></div>
-      </form>
-      <p class="hint">Uploading firmware reboots the grinder. Do not power off during the update.</p>
-    </section>
-
-    <!-- SAVE (device settings) -->
-    <form id="settingsForm" class="savebar">
-      <button class="btn" type="submit">Save settings</button>
-      <p id="settingsMessage" class="hint" style="text-align:center;margin-left:0"></p>
-    </form>
+    <section class="panel" data-tab="status"><!-- Task 2 --></section>
+    <section class="panel" data-tab="history" hidden><!-- Task 3 --></section>
+    <section class="panel" data-tab="settings" hidden><!-- Tasks 4-8 --></section>
   </div>
 </div>
-
 <nav class="tabbar">
   <button type="button" data-nav="status"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3.4l2.1-6 3.7 13 2.3-7H21"/></svg></span><span>Status</span></button>
-  <button type="button" data-nav="wifi"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.3a13 13 0 0 1 16 0"/><path d="M7 14.6a8 8 0 0 1 10 0"/><path d="M10 17.9a3.5 3.5 0 0 1 4 0"/><circle cx="12" cy="20.4" r=".6" fill="currentColor"/></svg></span><span>WiFi</span></button>
-  <button type="button" data-nav="grind"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="9" cy="8" r="2.6" fill="var(--surface)"/><circle cx="15" cy="16" r="2.6" fill="var(--surface)"/></svg></span><span>Grinding</span></button>
-  <button type="button" data-nav="display"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.4M12 19v2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M2.6 12h2.4M19 12h2.4M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></svg></span><span>Display</span></button>
-  <button type="button" data-nav="system"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.1 5.1l2.1 2.1M16.8 16.8l2.1 2.1M18.9 5.1l-2.1 2.1M7.2 16.8l-2.1 2.1"/></svg></span><span>System</span></button>
+  <button type="button" data-nav="history"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></span><span>History</span></button>
+  <button type="button" data-nav="settings"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.1 5.1l2.1 2.1M16.8 16.8l2.1 2.1M18.9 5.1l-2.1 2.1M7.2 16.8l-2.1 2.1"/></svg></span><span>Settings</span></button>
 </nav>
-
+<div id="toast" class="toast" role="status"></div>
 <script>
 "use strict";
 var $=function(id){return document.getElementById(id)};
 
-function setMsg(id,text,kind){var el=$(id);if(!el)return;el.textContent=text;el.className="msg"+(kind?" msg--"+kind:"")}
-function json(path,opts){return fetch(path,opts).then(function(r){return r.text().then(function(t){var d={};try{d=t?JSON.parse(t):{}}catch(e){throw new Error(t||r.statusText)}if(!r.ok)throw new Error(d.error||t||r.statusText);return d})})}
-function esc(s){return String(s).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
-function fillKv(id,rows){var el=$(id);if(!el)return;el.innerHTML=rows.map(function(r){return '<div class="kv"><span class="k">'+esc(r[0])+'</span><span class="v'+(r[2]?" "+r[2]:"")+'">'+esc(r[1])+'</span></div>'}).join("")}
+function toast(text,isError){var t=$("toast");if(!t)return;clearTimeout(toast._t);t.textContent=text;t.className="toast show"+(isError?" error":"");toast._t=setTimeout(function(){t.className="toast"},3500)}
+function previewNotice(){toast("Diese Funktion ist in dieser Vorschau noch nicht mit der Firmware verbunden.")}
+function setMsg(id,text,kind){var el=$(id);if(!el)return;el.textContent=text;el.className="message"+(kind?" msg--"+kind:"")}
 
-function wifiLevel(s){if(!s.connected)return 0;var r=Number(s.rssi_dbm);if(r>=-55)return 4;if(r>=-65)return 3;if(r>=-73)return 2;return 1}
-function fmtUptime(sec){sec=Number(sec)||0;var d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);if(d)return d+"d "+h+"h "+m+"m";if(h)return h+"h "+m+"m";return m+"m "+(sec%60)+"s"}
-function fmtKb(b){return Math.round(Number(b)/1024)+" KB"}
-
-function renderStatus(s){
-  var state=s.setup_ap?"ap":(s.connected?"on":"off");
-  var pill=$("statusPill");if(pill){pill.textContent=s.setup_ap?"Setup mode":(s.connected?"Connected":(s.status||"Offline"));pill.dataset.state=state}
-  if($("wifiSsid"))$("wifiSsid").textContent=s.connected?(s.ssid||"—"):(s.setup_ap?(s.ssid||"GrindByWeight-Setup"):"Not connected");
-  if($("wifiSub"))$("wifiSub").textContent=s.connected?(s.ip||""):(s.setup_ap?"Join to configure WiFi":"Enter network details below");
-  var lvl=s.setup_ap?2:wifiLevel(s),ind=$("wifiIndicator");
-  if(ind){ind.dataset.state=state;var bars=ind.querySelectorAll(".bar");for(var i=0;i<bars.length;i++)bars[i].classList.toggle("on",i<lvl)}
-
-  fillKv("netList",[
-    ["State",s.status||"—"],["Mode",s.mode||"—"],["SSID",s.ssid||"—"],
-    ["IP address",s.ip||"—","mono"],["Host",s.host_url||"—","mono"],["MAC",s.mac||"—","mono"],
-    ["Signal",s.connected?(s.rssi_dbm+" dBm"):"—","mono"]
-  ]);
-  fillKv("sysList",[
-    ["Firmware",s.version||"—","mono"],["Build","#"+(s.build||"—"),"mono"],
-    ["Uptime",fmtUptime(s.uptime)],["Free memory",fmtKb(s.heap_free)+" / "+fmtKb(s.heap_total)],
-    ["Last reset",s.reset_reason||"—"]
-  ]);
-  fillKv("devList",[
-    ["Bluetooth",s.ble_connected?"Connected":(s.ble_enabled?"Advertising":"Off")],
-    ["Scale",s.calibrated?"Calibrated":"Not calibrated"],
-    ["Weight",(Number(s.weight||0)).toFixed(1)+" g","mono"],
-    ["Grinder",s.grind_state||"—"],["Grind mode",s.grind_mode||"—"],
-    ["OTA",s.ota_active?(s.ota_progress+"%"):"Idle"]
-  ]);
-  if($("ssid")&&!$("ssid").value)$("ssid").value=s.connected?(s.ssid||""):"";
+function api(path,opts){
+  return fetch(path,opts).then(function(r){
+    return r.text().then(function(t){
+      var d={};
+      try{d=t?JSON.parse(t):{}}catch(e){throw new Error(t||r.statusText)}
+      if(!r.ok)throw new Error(d.error||t||r.statusText);
+      return d;
+    });
+  });
 }
 
-function syncRange(el){
-  var min=+el.min,max=+el.max,val=+el.value,p=max>min?(val-min)/(max-min):0;
-  el.style.setProperty("--val-pct",(p*100)+"%");
-  var out=$(el.id+"_value");
-  if(out){var w=el.getBoundingClientRect().width;if(w){out.style.left=(p*(w-22)+11)+"px"}}
+/* ---- theme (CSS media query is the no-JS/no-flash default; data-theme overrides it) ---- */
+function isDark(){
+  var t=document.documentElement.dataset.theme;
+  if(t==="dark")return true;
+  if(t==="light")return false;
+  return matchMedia("(prefers-color-scheme: dark)").matches;
 }
-function bindRange(id,fmt){var el=$(id),out=$(id+"_value");if(!el)return;var upd=function(){if(out)out.textContent=fmt(el.value);syncRange(el)};el.addEventListener("input",upd);upd()}
-function pct(v){return Math.round(Number(v)*100)+"%"}
-var RANGES={purge_amount_g:function(v){return Number(v).toFixed(1)+"g"},freshness_hours:function(v){return Number(v).toFixed(1)+"h"},brightness_normal:pct,brightness_screensaver:pct};
-function syncAllRanges(){for(var id in RANGES){var el=$(id);if(el)syncRange(el)}}
+function updateThemeIcon(){var b=$("themeToggle");if(!b)return;b.textContent=isDark()?"☀":"☾"}
+function initTheme(){
+  var saved;try{saved=localStorage.getItem("gbw-theme")}catch(e){}
+  if(saved==="light"||saved==="dark")document.documentElement.dataset.theme=saved;
+  updateThemeIcon();
+  var b=$("themeToggle");
+  if(b)b.addEventListener("click",function(){
+    var next=isDark()?"light":"dark";
+    document.documentElement.dataset.theme=next;
+    try{localStorage.setItem("gbw-theme",next)}catch(e){}
+    updateThemeIcon();
+  });
+}
 
-var BOOLS=["wifi_startup","ble_startup","swipe_enabled","auto_start","auto_return","logging_enabled"];
-var VALS=["grind_mode","purge_mode","purge_amount_g","freshness_hours","brightness_normal","brightness_screensaver"];
-function renderSettings(x){
-  var s=x.settings||x,i;
-  for(i=0;i<BOOLS.length;i++)if($(BOOLS[i]))$(BOOLS[i]).checked=!!s[BOOLS[i]];
-  if($("grind_mode"))$("grind_mode").value=String(s.grind_mode_index);
-  if($("purge_mode"))$("purge_mode").value=String(s.purge_mode_index);
-  if($("purge_amount_g"))$("purge_amount_g").value=s.purge_amount_g;
-  if($("freshness_hours"))$("freshness_hours").value=s.freshness_hours;
-  if($("brightness_normal"))$("brightness_normal").value=s.brightness_normal;
-  if($("brightness_screensaver"))$("brightness_screensaver").value=s.brightness_screensaver;
-  for(var id in RANGES){var el=$(id);if(el)el.dispatchEvent(new Event("input"))}
+/* ---- tab navigation ---- */
+function activateTab(name){
+  var TABS=["status","history","settings"],TITLES={status:"Status",history:"History",settings:"Settings"};
+  if(TABS.indexOf(name)<0)name="status";
+  var p=document.querySelectorAll(".panel"),i;
+  for(i=0;i<p.length;i++)p[i].hidden=p[i].dataset.tab!==name;
+  var n=document.querySelectorAll("[data-nav]");
+  for(i=0;i<n.length;i++)n[i].classList.toggle("active",n[i].dataset.nav===name);
+  var t=$("navTitle");if(t)t.textContent=TITLES[name];
+  try{localStorage.setItem("gbw-tab",name)}catch(e){}
+  window.scrollTo(0,0);
 }
+function initNav(){
+  var n=document.querySelectorAll("[data-nav]"),i;
+  for(i=0;i<n.length;i++)(function(b){b.addEventListener("click",function(){activateTab(b.dataset.nav)})})(n[i]);
+  var saved;try{saved=localStorage.getItem("gbw-tab")}catch(e){}
+  activateTab(saved||"status");
+}
+
+/* ---- range inputs with a live numeric readout (fork-style: input + <output>, no bubble) ---- */
+var RANGE_FIELDS=[]; // later tasks push {id, outId, fmt}
+function bindRangeOutput(id,outId,fmt){
+  var el=$(id),out=$(outId);
+  if(!el||!out)return;
+  var upd=function(){out.textContent=fmt(el.value)};
+  el.addEventListener("input",upd);
+  el._updateOutput=upd;
+  upd();
+}
+function initRanges(){for(var i=0;i<RANGE_FIELDS.length;i++){var f=RANGE_FIELDS[i];bindRangeOutput(f.id,f.outId,f.fmt)}}
+
+/* ---- settings: BOOLS/VALS are extended by later tasks (Grinding/Display/Connectivity/Profiles) ---- */
+var BOOLS=[];
+var VALS=[];
 function settingsPayload(){
   var p=new URLSearchParams(),i;
   for(i=0;i<BOOLS.length;i++)if($(BOOLS[i]))p.set(BOOLS[i],$(BOOLS[i]).checked?"1":"0");
   for(i=0;i<VALS.length;i++)if($(VALS[i]))p.set(VALS[i],$(VALS[i]).value);
   return p;
 }
+function renderSettings(x){
+  var s=x.settings||x,i;
+  for(i=0;i<BOOLS.length;i++)if($(BOOLS[i]))$(BOOLS[i]).checked=!!s[BOOLS[i]];
+  for(i=0;i<VALS.length;i++){
+    var el=$(VALS[i]);
+    if(!el)continue;
+    var key=VALS[i]+"_index" in s?VALS[i]+"_index":VALS[i];
+    el.value=(s[key]!==undefined?s[key]:s[VALS[i]]);
+  }
+  for(i=0;i<RANGE_FIELDS.length;i++){var f=RANGE_FIELDS[i],e=$(f.id);if(e&&e._updateOutput)e._updateOutput()}
+}
+function renderStatus(s){ /* extended by Task 2 (Status) and Task 7/8 (Connectivity/System) */ }
 
-function loadStatus(){return json("/api/status").then(renderStatus).catch(function(){})}
-function loadSettings(){return json("/api/settings").then(renderSettings).catch(function(){})}
+function loadStatus(){return api("/api/status").then(renderStatus).catch(function(){})}
+function loadSettings(){return api("/api/settings").then(renderSettings).catch(function(){})}
 function load(){return loadStatus().then(loadSettings)}
-
-/* ---- wifi scan ---- */
-function renderScan(list){
-  var el=$("scanList");if(!el)return;
-  if(!list||!list.length){el.innerHTML='<div class="kv" style="padding:13px 16px;color:var(--muted)">No networks found</div>';return}
-  el.innerHTML=list.map(function(n){
-    return '<button type="button" class="scanitem" data-ssid="'+esc(n.ssid)+'"><span class="ssid-name">'+esc(n.ssid)+(n.secure?" 🔒":"")+'</span><span class="ssid-meta">'+n.rssi+' dBm</span></button>';
-  }).join("");
-  var items=el.querySelectorAll(".scanitem");
-  for(var i=0;i<items.length;i++)(function(b){b.addEventListener("click",function(){if($("ssid"))$("ssid").value=b.dataset.ssid;var pw=document.querySelector('input[name=password]');if(pw)pw.focus()})})(items[i]);
-}
-function doScan(){
-  var b=$("scanBtn");if(b){b.disabled=true;b.textContent="Scanning…"}
-  // The first request kicks off an async scan and usually returns an empty list;
-  // results arrive a couple of seconds later. In setup-AP mode scanning briefly
-  // drops the AP link, so we retry a few times until results come back.
-  function fetchOnce(){return json("/api/wifi/scan").then(function(d){return d.networks||[]}).catch(function(){return null})}
-  function done(){if(b){b.disabled=false;b.textContent="Scan networks"}}
-  var tries=0;
-  function attempt(){
-    tries++;
-    fetchOnce().then(function(list){
-      if(list&&list.length){renderScan(list);done();return;}
-      if(tries>=4){renderScan(list||[]);done();return;}
-      setTimeout(attempt,2500);
-    });
-  }
-  attempt();
-}
-
-/* ---- theme ---- */
-var sunSvg='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.5M12 19v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M2.5 12h2.5M19 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>';
-var moonSvg='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5Z"/></svg>';
-function isDark(){var t=document.documentElement.dataset.theme;if(t==="dark")return true;if(t==="light")return false;return matchMedia("(prefers-color-scheme: dark)").matches}
-function updateThemeIcon(){var b=$("themeToggle");if(!b)return;b.innerHTML=isDark()?sunSvg:moonSvg;b.setAttribute("aria-label",isDark()?"Switch to light mode":"Switch to dark mode")}
-function initTheme(){
-  var saved;try{saved=localStorage.getItem("gbw-theme")}catch(e){}
-  if(saved==="light"||saved==="dark")document.documentElement.dataset.theme=saved;
-  updateThemeIcon();
-  var b=$("themeToggle");
-  if(b)b.addEventListener("click",function(){var next=isDark()?"light":"dark";document.documentElement.dataset.theme=next;try{localStorage.setItem("gbw-theme",next)}catch(e){}updateThemeIcon();syncAllRanges()});
-}
-
-/* ---- tab navigation ---- */
-function initNav(){
-  var TABS=["status","wifi","grind","display","system"],SETTINGS=["grind","display","system"];
-  var TITLES={status:"Status",wifi:"WiFi network",grind:"Grinding",display:"Display",system:"System"};
-  function activate(name){
-    if(TABS.indexOf(name)<0)name="status";
-    var p=document.querySelectorAll(".panel"),i;
-    for(i=0;i<p.length;i++)p[i].hidden=p[i].dataset.tab!==name;
-    var n=document.querySelectorAll("[data-nav]");
-    for(i=0;i<n.length;i++)n[i].classList.toggle("active",n[i].dataset.nav===name);
-    var sb=$("settingsForm");if(sb)sb.style.display=SETTINGS.indexOf(name)>=0?"":"none";
-    var t=$("navTitle");if(t)t.textContent=TITLES[name];
-    syncAllRanges();
-    try{localStorage.setItem("gbw-tab",name)}catch(e){}
-    window.scrollTo(0,0);
-  }
-  var n=document.querySelectorAll("[data-nav]"),i;
-  for(i=0;i<n.length;i++)(function(b){b.addEventListener("click",function(){activate(b.dataset.nav)})})(n[i]);
-  var saved;try{saved=localStorage.getItem("gbw-tab")}catch(e){}
-  activate(saved||"status");
-}
 
 function init(){
   initTheme();
   initNav();
-  for(var id in RANGES)bindRange(id,RANGES[id]);
-  window.addEventListener("resize",syncAllRanges);
-
+  initRanges();
   var form=$("settingsForm");
   if(form)form.addEventListener("submit",function(e){
-    e.preventDefault();setMsg("settingsMessage","Saving…");
-    json("/api/settings",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:settingsPayload()})
+    e.preventDefault();
+    setMsg("settingsMessage","Saving…");
+    api("/api/settings",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:settingsPayload()})
       .then(function(){setMsg("settingsMessage","Settings saved","ok");load()})
       .catch(function(err){setMsg("settingsMessage",err.message,"warn")});
   });
-
-  if($("scanBtn"))$("scanBtn").addEventListener("click",doScan);
-
   load();
   setInterval(loadStatus,5000);
 }
-
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 </script>
 </body>

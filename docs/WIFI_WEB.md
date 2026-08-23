@@ -49,7 +49,7 @@ behaviour is contained to the low-priority network task.
 | `src/network/web_assets.h` | Auto-generated gzip-compressed UI (PROGMEM); served from flash via `send_P` |
 | `src/system/settings_service.{h,cpp}` | Single source of truth for all user settings (shared by device menu and web) |
 | `src/config/network.h` | All network constants (AP SSID, timeouts, ports, task params) |
-| `web/GrindByWeight.html` | Single-file production frontend (source for `web_assets.h`) |
+| `web/GrindByWeight.html` | Single-file production frontend (source for web_assets.h) — Status/History/Settings tabs, fork-derived visual design, History/live-grind/Profiles/GitHub-update/log-viewer are UI previews pending backend work |
 | `tools/build-scripts/gen_web_assets.py` | Gzips the frontend into `web_assets.h` (PlatformIO pre-build step) |
 
 The network task itself is created/managed by `TaskManager` alongside the existing tasks.
@@ -207,3 +207,15 @@ the hardware tasks suspended and a concurrent BLE OTA is rejected.
   progress bar covers this).
 * Simultaneous heavy BLE transfer and WiFi traffic share one radio, so throughput is
   reduced when both are active.
+
+## 10. Frontend preview sections
+
+The web UI (`web/GrindByWeight.html`) presents several fork-inspired sections that are visually complete but not yet backed by firmware functionality. Each is marked with a "Preview" badge in the UI:
+
+* **Status → Dose picker, live grind chart, remote start** — no command path into `GrindController` exists (`docs/ARCHITECTURE_RULES.md` R16); the play button shows a notice instead of sending a command.
+* **History** — `GrindLogger` already persists per-session binary data on-device (`src/logging/grind_logging.h`), but no `/api/v1/history*` endpoints exist yet to serve it; the panel shows fixture data.
+* **Settings → Profiles** — `ProfileController` already stores Single/Double/Custom weight/time presets, but no web endpoint reads/writes it yet; fields are shown disabled with example values.
+* **Settings → Display → screensaver toggle** — no corresponding `SettingsService` entry yet.
+* **Settings → System & updates → diagnostic log / GitHub auto-update** — neither a log ring-buffer endpoint nor a GitHub-release update flow exists.
+
+Wiring any of these up is a separate, explicit follow-up (each touches `src/` and needs its own architecture-rule review, particularly R13 for GitHub-OTA's TLS/cert-bundle dependency).

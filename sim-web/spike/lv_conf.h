@@ -19,6 +19,10 @@
 #define LV_SDL_INCLUDE_PATH <SDL2/SDL.h>
 #define LV_SDL_RENDER_MODE LV_DISPLAY_RENDER_MODE_DIRECT
 #define LV_SDL_BUF_COUNT 1
+// 0, not the reference config's 1: SDL_RENDERER_ACCELERATED throws one
+// console error during SDL's internal vsync setup in this Emscripten
+// build; both render pixel-identically, so software rendering (0) is the
+// fully-clean choice. Keep this at 0 if you copy this config elsewhere.
 #define LV_SDL_ACCELERATED 0
 #define LV_SDL_FULLSCREEN 0
 #define LV_SDL_DIRECT_EXIT 1

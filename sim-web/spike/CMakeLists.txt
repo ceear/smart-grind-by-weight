@@ -9,7 +9,8 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 # LVGL's own CMake target (built via FetchContent below) needs -sUSE_SDL=2 on
 # its compile step too -- target_compile_options() on our "spike" executable
-# only affects spike.c, not the lvgl library's own translation units.
+# only affects main.c, not the lvgl library's own translation units. Setting
+# it globally here (before FetchContent_MakeAvailable) covers both.
 add_compile_options("-sUSE_SDL=2")
 
 FetchContent_Declare(
@@ -34,5 +35,4 @@ target_link_options(spike PRIVATE
     "-sALLOW_MEMORY_GROWTH=1"
     "--shell-file=${CMAKE_CURRENT_LIST_DIR}/shell.html"
 )
-target_compile_options(spike PRIVATE "-sUSE_SDL=2")
 set_target_properties(spike PROPERTIES SUFFIX ".html")

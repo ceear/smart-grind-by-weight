@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - 'tools/web-flasher/**'  # Deploy when web-flasher files change (after firmware commit)
+      - 'web/GrindByWeight.html'  # Redeploy the UI demo when the web UI changes
   release:
     types: [ unpublished, deleted ]
   workflow_dispatch:
@@ -127,6 +128,19 @@ jobs:
                   handle.write("\n")
           PY
         
+      - name: Build UI demo page
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          if True:
+              with open('web/GrindByWeight.html', encoding='utf-8') as f:
+                  html = f.read()
+              marker = '<script src="mock-backend.js"></script>\n<!-- Demo mock backend for this GitHub Pages preview; not part of the shipped firmware. -->\n'
+              html = html.replace('<head>\n', '<head>\n' + marker, 1)
+              with open('tools/web-flasher/demo/index.html', 'w', encoding='utf-8') as f:
+                  f.write(html)
+          PY
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
         

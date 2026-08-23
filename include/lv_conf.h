@@ -28,7 +28,11 @@
 
 /** Color depth: 1 (I1), 8 (L8), 16 (RGB565), 24 (RGB888), 32 (XRGB8888) */
 #define LV_COLOR_DEPTH 16
+#ifdef SMART_GRIND_WEB_SIM
+#define LV_COLOR_16_SWAP 0
+#else
 #define LV_COLOR_16_SWAP 1
+#endif
 /*=========================
    STDLIB WRAPPER SETTINGS
  *=========================*/
@@ -44,7 +48,11 @@
  * This keeps the ~100+ KB of LVGL object/render allocations out of the scarce
  * internal RAM, leaving room for BLE + WiFi + FreeRTOS task stacks to coexist.
  * The display draw/DMA buffers are unaffected (allocated in display_manager). */
+#ifdef SMART_GRIND_WEB_SIM
+#define LV_USE_STDLIB_MALLOC    LV_STDLIB_CLIB
+#else
 #define LV_USE_STDLIB_MALLOC    LV_STDLIB_BUILTIN
+#endif
 
 /** Possible values
  * - LV_STDLIB_BUILTIN:     LVGL's built in implementation
@@ -83,7 +91,7 @@
     #define LV_MEM_ADR 0     /**< 0: unused*/
     /* Instead of an address give a memory allocator that will be called to get a memory pool for LVGL.
      * Here the pool is allocated in PSRAM so LVGL objects do not consume internal RAM. */
-    #if LV_MEM_ADR == 0
+    #if LV_MEM_ADR == 0 && !defined(SMART_GRIND_WEB_SIM)
         #define LV_MEM_POOL_INCLUDE <esp_heap_caps.h>
         #define LV_MEM_POOL_ALLOC(size) heap_caps_malloc((size), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
     #endif
@@ -1175,12 +1183,24 @@
  *==================*/
 
 /** Use SDL to open window on PC and handle mouse and keyboard. */
+#ifdef SMART_GRIND_WEB_SIM
+#define LV_USE_SDL              1
+#else
 #define LV_USE_SDL              0
+#endif
 #if LV_USE_SDL
     #define LV_SDL_INCLUDE_PATH     <SDL2/SDL.h>
     #define LV_SDL_RENDER_MODE      LV_DISPLAY_RENDER_MODE_DIRECT   /**< LV_DISPLAY_RENDER_MODE_DIRECT is recommended for best performance */
     #define LV_SDL_BUF_COUNT        1    /**< 1 or 2 */
-    #define LV_SDL_ACCELERATED      1    /**< 1: Use hardware acceleration*/
+    #ifdef SMART_GRIND_WEB_SIM
+        /* 0, not 1: SDL_RENDERER_ACCELERATED throws a console error during
+         * SDL's internal vsync setup under Emscripten; both render
+         * pixel-identically, so software rendering (0) is the fully-clean
+         * choice for the web sim. Keep this at 0 here. */
+        #define LV_SDL_ACCELERATED  0
+    #else
+        #define LV_SDL_ACCELERATED  1    /**< 1: Use hardware acceleration*/
+    #endif
     #define LV_SDL_FULLSCREEN       0    /**< 1: Make the window full screen by default */
     #define LV_SDL_DIRECT_EXIT      1    /**< 1: Exit the application when all SDL windows are closed */
     #define LV_SDL_MOUSEWHEEL_MODE  LV_SDL_MOUSEWHEEL_MODE_ENCODER  /*LV_SDL_MOUSEWHEEL_MODE_ENCODER/CROWN*/

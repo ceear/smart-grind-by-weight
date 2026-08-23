@@ -231,6 +231,7 @@ var $=function(id){return document.getElementById(id)};
 function toast(text,isError){var t=$("toast");if(!t)return;clearTimeout(toast._t);t.textContent=text;t.className="toast show"+(isError?" error":"");toast._t=setTimeout(function(){t.className="toast"},3500)}
 function previewNotice(){toast("Diese Funktion ist in dieser Vorschau noch nicht mit der Firmware verbunden.")}
 function setMsg(id,text,kind){var el=$(id);if(!el)return;el.textContent=text;el.className="message"+(kind?" msg--"+kind:"")}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]})}
 
 function api(path,opts){
   return fetch(path,opts).then(function(r){
@@ -331,7 +332,7 @@ function renderStatus(s){
     ["State",s.status||"—"],["Mode",s.mode||"—"],["SSID",s.ssid||"—"],
     ["IP address",s.ip||"—","mono"],["Host",s.host_url||"—","mono"],
     ["Signal",s.connected?(s.rssi_dbm+" dBm"):"—","mono"]
-  ].map(function(r){return '<div class="kv"><span class="k">'+r[0]+'</span><span class="v'+(r[2]?" "+r[2]:"")+'">'+r[1]+'</span></div>'}).join("");
+  ].map(function(r){return '<div class="kv"><span class="k">'+r[0]+'</span><span class="v'+(r[2]?" "+r[2]:"")+'">'+esc(r[1])+'</span></div>'}).join("");
 
   if($("ssid")&&!$("ssid").value)$("ssid").value=s.connected?(s.ssid||""):"";
 }
@@ -340,7 +341,7 @@ function renderScan(list){
   var el=$("scanList");if(!el)return;
   if(!list||!list.length){el.innerHTML='<div class="kv" style="color:var(--muted)">No networks found</div>';return}
   el.innerHTML=list.map(function(n){
-    return '<div class="kv"><span class="k">'+n.ssid+(n.secure?" 🔒":"")+'</span><span class="v mono">'+n.rssi+' dBm</span></div>';
+    return '<div class="kv"><span class="k">'+esc(n.ssid)+(n.secure?" 🔒":"")+'</span><span class="v mono">'+esc(n.rssi)+' dBm</span></div>';
   }).join("");
 }
 function doScan(){
@@ -383,7 +384,7 @@ function renderHistoryList(){
   var list=$("historyList");
   list.innerHTML=HISTORY_FIXTURE.map(function(s){
     return '<button type="button" class="btn secondary" style="text-align:left" data-id="'+s.id+'">'
-      +historyDate(s)+' &mdash; '+s.result+' ('+signed(-s.error_grams)+' g vs '+s.target_weight.toFixed(1)+' g target)</button>';
+      +historyDate(s)+' &mdash; '+esc(s.result)+' ('+signed(-s.error_grams)+' g vs '+s.target_weight.toFixed(1)+' g target)</button>';
   }).join("");
   var btns=list.querySelectorAll("button");
   for(var i=0;i<btns.length;i++)(function(b){b.addEventListener("click",function(){selectHistory(+b.dataset.id)})})(btns[i]);

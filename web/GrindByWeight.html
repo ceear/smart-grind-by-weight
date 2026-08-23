@@ -141,7 +141,37 @@ button{cursor:pointer}
   <div class="card"><div class="cardhead"><h2>Sessions</h2></div><div id="historyList" class="grid"></div></div>
   <div id="historyDetail" class="card" style="margin-top:14px"></div>
 </section>
-    <section class="panel" data-tab="settings" hidden><!-- Tasks 4-8 --></section>
+    <section class="panel" data-tab="settings" hidden>
+  <div class="hero"><div><div class="eyebrow">Device configuration</div><h1>Settings</h1><p class="sub">The same settings used by the grinder touchscreen.</p></div></div>
+  <form id="settingsForm" class="grid settings-layout">
+    <aside class="card settingsnav">
+      <button type="button" data-anchor="profilesSection" class="active">Profiles</button>
+      <button type="button" data-anchor="grindingSection">Grinding</button>
+      <button type="button" data-anchor="displaySection">Display</button>
+      <button type="button" data-anchor="connectivitySection">Connectivity</button>
+      <button type="button" data-anchor="systemSection">System &amp; updates</button>
+    </aside>
+    <div>
+      <section id="profilesSection" class="card settingssection">
+        <div class="cardhead"><div><h2>Profiles<span class="preview-badge">Preview</span></h2><span class="sub" style="color:var(--muted);font-size:13px">Weight/time presets are not yet saved from the web</span></div></div>
+        <div class="formgrid" style="margin-bottom:14px">
+          <label class="field"><span>Active profile</span><select disabled><option>Single</option><option selected>Double</option><option>Custom</option></select></label>
+          <label class="field"><span>Grind mode</span><select id="grind_mode"><option value="0">Weight</option><option value="1">Time</option></select></label>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+          <div class="group"><div class="row row--stack"><span class="rt">Single</span></div><div class="row row--stack"><span class="rd">Weight (g)</span><input class="input" type="number" value="9.0" disabled></div><div class="row row--stack"><span class="rd">Time (s)</span><input class="input" type="number" value="4.0" disabled></div></div>
+          <div class="group"><div class="row row--stack"><span class="rt">Double</span></div><div class="row row--stack"><span class="rd">Weight (g)</span><input class="input" type="number" value="18.0" disabled></div><div class="row row--stack"><span class="rd">Time (s)</span><input class="input" type="number" value="7.5" disabled></div></div>
+          <div class="group"><div class="row row--stack"><span class="rt">Custom</span></div><div class="row row--stack"><span class="rd">Weight (g)</span><input class="input" type="number" value="14.0" disabled></div><div class="row row--stack"><span class="rd">Time (s)</span><input class="input" type="number" value="6.0" disabled></div></div>
+        </div>
+      </section>
+      <!-- Task 5: grindingSection -->
+      <!-- Task 6: displaySection -->
+      <!-- Task 7: connectivitySection -->
+      <!-- Task 8: systemSection -->
+      <div class="savebar"><span class="sub" id="settingsMessage" style="margin-right:auto;color:var(--muted);font-size:13px">Changes are stored on the grinder.</span><button class="btn" type="submit">Save settings</button></div>
+    </div>
+  </form>
+</section>
   </div>
 </div>
 <nav class="tabbar">
@@ -224,7 +254,7 @@ function initRanges(){for(var i=0;i<RANGE_FIELDS.length;i++){var f=RANGE_FIELDS[
 
 /* ---- settings: BOOLS/VALS are extended by later tasks (Grinding/Display/Connectivity/Profiles) ---- */
 var BOOLS=[];
-var VALS=[];
+var VALS=["grind_mode"];
 function settingsPayload(){
   var p=new URLSearchParams(),i;
   for(i=0;i<BOOLS.length;i++)if($(BOOLS[i]))p.set(BOOLS[i],$(BOOLS[i]).checked?"1":"0");
@@ -300,6 +330,13 @@ function init(){
   initTheme();
   initNav();
   initRanges();
+  var navBtns=document.querySelectorAll(".settingsnav button");
+  for(var ni=0;ni<navBtns.length;ni++)(function(b){b.addEventListener("click",function(){
+    for(var k=0;k<navBtns.length;k++)navBtns[k].classList.remove("active");
+    b.classList.add("active");
+    var target=$(b.dataset.anchor);
+    if(target)target.scrollIntoView({behavior:"smooth"});
+  })})(navBtns[ni]);
   var form=$("settingsForm");
   if(form)form.addEventListener("submit",function(e){
     e.preventDefault();

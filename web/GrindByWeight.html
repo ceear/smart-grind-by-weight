@@ -101,7 +101,34 @@ button{cursor:pointer}
     <button id="themeToggle" class="iconbtn" type="button" aria-label="Toggle theme"></button>
   </header>
   <div class="panels">
-    <section class="panel" data-tab="status"><!-- Task 2 --></section>
+    <section class="panel" data-tab="status">
+  <div class="hero">
+    <div><div class="eyebrow">Grind by weight</div><h1>Ready when you are.</h1><p class="sub">Live reading from the scale.</p></div>
+  </div>
+
+  <div class="grid metrics">
+    <div class="metric"><label>Weight</label><strong id="weight">&mdash;</strong><small>grams</small></div>
+    <div class="metric"><label>State</label><strong id="grindState" style="font-size:20px">&mdash;</strong><small id="grindMode">&mdash;</small></div>
+    <div class="metric"><label>Target profile<span class="preview-badge">Preview</span></label><strong style="font-size:20px">&mdash;</strong><small>not connected yet</small></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="cardhead"><div><h2>Dose<span class="preview-badge">Preview</span></h2><span class="sub" style="color:var(--muted);font-size:13px">Profiles are configured in Settings &rarr; Profiles</span></div></div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+      <button class="btn secondary" type="button" disabled>Single<br><strong>&mdash;</strong></button>
+      <button class="btn secondary" type="button" disabled>Double<br><strong>&mdash;</strong></button>
+      <button class="btn secondary" type="button" disabled>Custom<br><strong>&mdash;</strong></button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="cardhead"><div><h2>Live grind<span class="preview-badge">Preview</span></h2><span class="sub" style="color:var(--muted);font-size:13px">Remote start/stop is not wired to the grinder yet</span></div></div>
+    <div class="actions">
+      <button id="grindPlayButton" class="btn" type="button" style="width:62px;height:62px;border-radius:50%;padding:0;font-size:22px" aria-label="Start grind" title="Start grind">&#9654;</button>
+      <div id="grindPreviewMessage" class="message">Tap play to see the preview message.</div>
+    </div>
+  </div>
+</section>
     <section class="panel" data-tab="history" hidden><!-- Task 3 --></section>
     <section class="panel" data-tab="settings" hidden><!-- Tasks 4-8 --></section>
   </div>
@@ -203,7 +230,11 @@ function renderSettings(x){
   }
   for(i=0;i<RANGE_FIELDS.length;i++){var f=RANGE_FIELDS[i],e=$(f.id);if(e&&e._updateOutput)e._updateOutput()}
 }
-function renderStatus(s){ /* extended by Task 2 (Status) and Task 7/8 (Connectivity/System) */ }
+function renderStatus(s){
+  if($("weight"))$("weight").textContent=(Number(s.weight||0)).toFixed(1);
+  if($("grindState"))$("grindState").textContent=s.grind_state||"—";
+  if($("grindMode"))$("grindMode").textContent=s.grind_mode||"—";
+}
 
 function loadStatus(){return api("/api/status").then(renderStatus).catch(function(){})}
 function loadSettings(){return api("/api/settings").then(renderSettings).catch(function(){})}
@@ -220,6 +251,10 @@ function init(){
     api("/api/settings",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:settingsPayload()})
       .then(function(){setMsg("settingsMessage","Settings saved","ok");load()})
       .catch(function(err){setMsg("settingsMessage",err.message,"warn")});
+  });
+  if($("grindPlayButton"))$("grindPlayButton").addEventListener("click",function(){
+    setMsg("grindPreviewMessage","Remote start is not available in this firmware yet.","warn");
+    previewNotice();
   });
   load();
   setInterval(loadStatus,5000);

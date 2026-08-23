@@ -84,7 +84,8 @@ button{cursor:pointer}
 .range input[type=range]{accent-color:var(--accent);width:100%}
 .range output{font-size:13px;font-weight:700;color:var(--accent);text-align:right}
 .formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-.savebar{position:fixed;left:18px;right:18px;bottom:80px;max-width:1084px;margin:0 auto;z-index:15;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface);padding:12px 16px;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}
+.savebar-dock{position:fixed;left:0;right:0;bottom:80px;z-index:15;display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;width:min(1120px,100%);margin:0 auto;padding:0 22px;pointer-events:none}
+.savebar{grid-column:2;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface);padding:12px 16px;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);pointer-events:auto}
 .settings-layout{grid-template-columns:150px minmax(0,1fr);align-items:start;padding-bottom:96px}
 .settingsnav{position:sticky;top:80px;padding:8px}
 .settingsnav button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--muted);padding:9px 11px;border-radius:10px;font-weight:650;font-size:13.5px}
@@ -103,7 +104,7 @@ button{cursor:pointer}
 .tabbar button.active{color:var(--accent)}
 .tabbar button .ico{display:grid;place-items:center;width:46px;height:30px;border-radius:999px}
 .tabbar button.active .ico{background:color-mix(in srgb,var(--accent) 16%,transparent)}
-@media(max-width:760px){.shell{padding:18px 16px 40px}.metrics,.checks,.formgrid,.profiles{grid-template-columns:1fr}.settings-layout{grid-template-columns:1fr}.settingsnav{display:none}.theme-float{top:14px;right:14px}}
+@media(max-width:760px){.shell{padding:18px 16px 40px}.metrics,.checks,.formgrid,.profiles{grid-template-columns:1fr}.settings-layout{grid-template-columns:1fr}.settingsnav{display:none}.theme-float{top:14px;right:14px}.savebar-dock{grid-template-columns:1fr;padding:0 16px}.savebar{grid-column:1}}
 </style>
 </head>
 <body>
@@ -229,7 +230,7 @@ button{cursor:pointer}
   <div class="group"><div class="row row--stack"><input type="file" name="firmware" accept=".bin" required form="otaForm"><button class="btn" type="submit" form="otaForm">Upload firmware</button></div></div>
   <p class="sub" style="font-size:13px;margin-top:10px">Uploading firmware reboots the grinder. Do not power off during the update.</p>
 </section>
-      <div class="savebar"><span class="sub" id="settingsMessage" style="margin-right:auto;color:var(--muted);font-size:13px">Changes are stored on the grinder.</span><button class="btn" type="submit">Save settings</button></div>
+      <div class="savebar-dock"><div class="savebar"><span class="sub" id="settingsMessage" style="margin-right:auto;color:var(--muted);font-size:13px">Changes are stored on the grinder.</span><button class="btn" type="submit">Save settings</button></div></div>
     </div>
   </form>
 </section>

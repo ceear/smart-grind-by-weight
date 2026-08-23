@@ -178,7 +178,17 @@ button{cursor:pointer}
     <label class="field"><span>Freshness window</span><div class="range"><input id="freshness_hours" type="range" min="0.5" max="48" step="0.5"><output id="freshness_hoursOut"></output></div></label>
   </div>
 </section>
-      <!-- Task 6: displaySection -->
+      <section id="displaySection" class="card settingssection">
+  <div class="cardhead"><div><h2>Display</h2><span class="sub" style="color:var(--muted);font-size:13px">Brightness and screensaver</span></div></div>
+  <div class="formgrid">
+    <label class="field"><span>Display brightness</span><div class="range"><input id="brightness_normal" type="range" min="0.15" max="1" step="0.01"><output id="brightness_normalOut"></output></div></label>
+    <label class="field"><span>Screensaver brightness</span><div class="range"><input id="brightness_screensaver" type="range" min="0.15" max="1" step="0.01"><output id="brightness_screensaverOut"></output></div></label>
+  </div>
+  <div class="check" style="margin-top:14px">
+    <input id="screensaverPreviewToggle" type="checkbox" checked disabled>
+    <span>Enable screensaver<span class="preview-badge">Preview</span></span>
+  </div>
+</section>
       <!-- Task 7: connectivitySection -->
       <!-- Task 8: systemSection -->
       <div class="savebar"><span class="sub" id="settingsMessage" style="margin-right:auto;color:var(--muted);font-size:13px">Changes are stored on the grinder.</span><button class="btn" type="submit">Save settings</button></div>
@@ -256,7 +266,9 @@ function initNav(){
 /* ---- range inputs with a live numeric readout (fork-style: input + <output>, no bubble) ---- */
 var RANGE_FIELDS=[
   {id:"purge_amount_g", outId:"purge_amount_gOut", fmt:function(v){return Number(v).toFixed(1)+"g"}},
-  {id:"freshness_hours", outId:"freshness_hoursOut", fmt:function(v){return Number(v).toFixed(1)+"h"}}
+  {id:"freshness_hours", outId:"freshness_hoursOut", fmt:function(v){return Number(v).toFixed(1)+"h"}},
+  {id:"brightness_normal", outId:"brightness_normalOut", fmt:function(v){return Math.round(Number(v)*100)+"%"}},
+  {id:"brightness_screensaver", outId:"brightness_screensaverOut", fmt:function(v){return Math.round(Number(v)*100)+"%"}}
 ]; // later tasks push {id, outId, fmt}
 function bindRangeOutput(id,outId,fmt){
   var el=$(id),out=$(outId);
@@ -270,7 +282,7 @@ function initRanges(){for(var i=0;i<RANGE_FIELDS.length;i++){var f=RANGE_FIELDS[
 
 /* ---- settings: BOOLS/VALS are extended by later tasks (Grinding/Display/Connectivity/Profiles) ---- */
 var BOOLS=["auto_start","auto_return","swipe_enabled","logging_enabled"];
-var VALS=["grind_mode","purge_mode","purge_amount_g","freshness_hours"];
+var VALS=["grind_mode","purge_mode","purge_amount_g","freshness_hours","brightness_normal","brightness_screensaver"];
 function settingsPayload(){
   var p=new URLSearchParams(),i;
   for(i=0;i<BOOLS.length;i++)if($(BOOLS[i]))p.set(BOOLS[i],$(BOOLS[i]).checked?"1":"0");

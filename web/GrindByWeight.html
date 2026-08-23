@@ -90,6 +90,10 @@ button{cursor:pointer}
 .settingsnav button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--muted);padding:9px 11px;border-radius:10px;font-weight:650;font-size:13.5px}
 .settingsnav button:hover,.settingsnav button.active{background:var(--raised);color:var(--accent)}
 .settingssection{scroll-margin-top:80px;margin-bottom:14px}
+.dialog-backdrop{position:fixed;inset:0;z-index:30;background:color-mix(in srgb,black 45%,transparent);display:flex;align-items:center;justify-content:center;padding:20px}
+.dialog-backdrop[hidden]{display:none}
+.dialog{width:min(360px,100%)}
+.dialog h3{margin:0;font-size:19px;letter-spacing:-.02em}
 .toast{position:fixed;right:18px;bottom:96px;z-index:50;max-width:340px;background:var(--text);color:var(--bg);border-radius:13px;padding:12px 16px;box-shadow:var(--shadow);transform:translateY(90px);opacity:0;transition:.25s;font-size:13.5px}
 .toast.show{transform:none;opacity:1}
 .toast.error{background:var(--danger);color:#fff}
@@ -109,7 +113,6 @@ button{cursor:pointer}
     <section class="panel" data-tab="status">
   <div class="hero">
     <div><div class="eyebrow">Grind by weight</div><h1>Ready when you are.</h1><p class="sub" id="statusSub">Live reading from the scale.</p></div>
-    <button id="grindPlayButton" class="btn" type="button" style="width:56px;height:56px;border-radius:50%;padding:0;font-size:20px;flex:none" aria-label="Start grind" title="Start grind">&#9654;</button>
   </div>
 
   <div class="grid metrics">
@@ -119,11 +122,11 @@ button{cursor:pointer}
   </div>
 
   <div class="card" style="margin-top:14px">
-    <div class="cardhead"><div><h2>Dose<span class="preview-badge">Preview</span></h2><span class="sub" style="color:var(--muted);font-size:13px">Profiles are configured in Settings &rarr; Profiles</span></div></div>
+    <div class="cardhead"><div><h2>Dose<span class="preview-badge">Preview</span></h2><span class="sub" style="color:var(--muted);font-size:13px">Tap a dose to start &mdash; profiles are configured in Settings &rarr; Profiles</span></div></div>
     <div class="grid" style="grid-template-columns:repeat(3,1fr)">
-      <button class="btn secondary" type="button" disabled>Single<br><strong>&mdash;</strong></button>
-      <button class="btn secondary" type="button" disabled>Double<br><strong>&mdash;</strong></button>
-      <button class="btn secondary" type="button" disabled>Custom<br><strong>&mdash;</strong></button>
+      <button class="btn secondary dose-btn" type="button" data-name="Single" data-weight="9.0">Single<br><strong>9.0 g</strong></button>
+      <button class="btn secondary dose-btn" type="button" data-name="Double" data-weight="18.0">Double<br><strong>18.0 g</strong></button>
+      <button class="btn secondary dose-btn" type="button" data-name="Custom" data-weight="14.0">Custom<br><strong>14.0 g</strong></button>
     </div>
   </div>
 </section>
@@ -240,6 +243,17 @@ button{cursor:pointer}
   <button type="button" data-nav="history"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></span><span>History</span></button>
   <button type="button" data-nav="settings"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.1 5.1l2.1 2.1M16.8 16.8l2.1 2.1M18.9 5.1l-2.1 2.1M7.2 16.8l-2.1 2.1"/></svg></span><span>Settings</span></button>
 </nav>
+<div id="doseConfirm" class="dialog-backdrop" hidden>
+  <div class="card dialog" role="dialog" aria-modal="true" aria-labelledby="doseConfirmTitle">
+    <h3 id="doseConfirmTitle">Start Single?</h3>
+    <p class="sub" id="doseConfirmBody" style="margin:2px 0 10px">Target 9.0 g</p>
+    <p class="message" id="doseConfirmNote">Preview &mdash; remote start isn&rsquo;t wired to the grinder yet.</p>
+    <div class="actions" style="justify-content:flex-end;margin-top:16px">
+      <button class="btn secondary" type="button" id="doseConfirmCancel">Cancel</button>
+      <button class="btn" type="button" id="doseConfirmStart">Start grinding</button>
+    </div>
+  </div>
+</div>
 <div id="toast" class="toast" role="status"></div>
 <script>
 "use strict";
@@ -247,6 +261,12 @@ var $=function(id){return document.getElementById(id)};
 
 function toast(text,isError){var t=$("toast");if(!t)return;clearTimeout(toast._t);t.textContent=text;t.className="toast show"+(isError?" error":"");toast._t=setTimeout(function(){t.className="toast"},3500)}
 function previewNotice(){toast("Diese Funktion ist in dieser Vorschau noch nicht mit der Firmware verbunden.")}
+function openDoseConfirm(name,weight){
+  $("doseConfirmTitle").textContent="Start "+name+"?";
+  $("doseConfirmBody").textContent="Target "+weight+" g";
+  $("doseConfirm").hidden=false;
+}
+function closeDoseConfirm(){$("doseConfirm").hidden=true}
 function fmtUptime(sec){sec=Number(sec)||0;var d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);if(d)return d+"d "+h+"h "+m+"m";if(h)return h+"h "+m+"m";return m+"m "+(sec%60)+"s"}
 function fmtKb(b){return Math.round(Number(b)/1024)+" KB"}
 function setMsg(id,text,kind){var el=$(id);if(!el)return;el.textContent=text;el.className="message"+(kind?" msg--"+kind:"")}
@@ -465,7 +485,14 @@ function init(){
       .then(function(){setMsg("settingsMessage","Settings saved","ok");load()})
       .catch(function(err){setMsg("settingsMessage",err.message,"warn")});
   });
-  if($("grindPlayButton"))$("grindPlayButton").addEventListener("click",previewNotice);
+  var doseBtns=document.querySelectorAll(".dose-btn");
+  for(var di=0;di<doseBtns.length;di++)(function(b){b.addEventListener("click",function(){
+    openDoseConfirm(b.dataset.name,b.dataset.weight);
+  })})(doseBtns[di]);
+  if($("doseConfirmCancel"))$("doseConfirmCancel").addEventListener("click",closeDoseConfirm);
+  if($("doseConfirmStart"))$("doseConfirmStart").addEventListener("click",function(){closeDoseConfirm();previewNotice()});
+  if($("doseConfirm"))$("doseConfirm").addEventListener("click",function(e){if(e.target===this)closeDoseConfirm()});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")closeDoseConfirm()});
   if($("checkUpdateBtn"))$("checkUpdateBtn").addEventListener("click",previewNotice);
   load();
   setInterval(loadStatus,5000);

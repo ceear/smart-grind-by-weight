@@ -189,7 +189,28 @@ button{cursor:pointer}
     <span>Enable screensaver<span class="preview-badge">Preview</span></span>
   </div>
 </section>
-      <!-- Task 7: connectivitySection -->
+      <section id="connectivitySection" class="card settingssection">
+  <div class="cardhead"><div><h2>Connectivity</h2><span class="sub" style="color:var(--muted);font-size:13px">Local network and Bluetooth</span></div></div>
+  <div class="checks">
+    <label class="check"><input id="wifi_startup" type="checkbox"><span>Start WiFi on boot</span></label>
+    <label class="check"><input id="ble_startup" type="checkbox"><span>Enable Bluetooth at startup</span></label>
+  </div>
+  <div class="kvlist" id="netList" style="margin-top:14px"><div class="kv"><span class="k">Status</span><span class="v">Loading&hellip;</span></div></div>
+
+  <div class="sec-label">Available networks</div>
+  <div class="group"><div id="scanList" class="kvlist"><div class="kv" style="color:var(--muted)">Tap scan to search&hellip;</div></div></div>
+  <div class="actions"><button id="scanBtn" class="btn secondary" type="button">Scan networks</button></div>
+
+  <div class="sec-label">Network</div>
+  <div class="group">
+    <div class="row row--stack"><span class="rt">SSID</span><input id="ssid" class="input" type="text" placeholder="Network name"></div>
+    <div class="row row--stack"><span class="rt">Password</span><input id="wifiPassword" class="input" type="password" autocomplete="current-password" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"></div>
+  </div>
+  <div class="actions">
+    <button id="wifiConnectBtn" class="btn" type="button">Save &amp; connect</button>
+    <button id="wifiForgetBtn" class="btn danger" type="button">Forget network</button>
+  </div>
+</section>
       <!-- Task 8: systemSection -->
       <div class="savebar"><span class="sub" id="settingsMessage" style="margin-right:auto;color:var(--muted);font-size:13px">Changes are stored on the grinder.</span><button class="btn" type="submit">Save settings</button></div>
     </div>
@@ -281,7 +302,7 @@ function bindRangeOutput(id,outId,fmt){
 function initRanges(){for(var i=0;i<RANGE_FIELDS.length;i++){var f=RANGE_FIELDS[i];bindRangeOutput(f.id,f.outId,f.fmt)}}
 
 /* ---- settings: BOOLS/VALS are extended by later tasks (Grinding/Display/Connectivity/Profiles) ---- */
-var BOOLS=["auto_start","auto_return","swipe_enabled","logging_enabled"];
+var BOOLS=["auto_start","auto_return","swipe_enabled","logging_enabled","ble_startup","wifi_startup"];
 var VALS=["grind_mode","purge_mode","purge_amount_g","freshness_hours","brightness_normal","brightness_screensaver"];
 function settingsPayload(){
   var p=new URLSearchParams(),i;
@@ -304,6 +325,42 @@ function renderStatus(s){
   if($("weight"))$("weight").textContent=(Number(s.weight||0)).toFixed(1);
   if($("grindState"))$("grindState").textContent=s.grind_state||"—";
   if($("grindMode"))$("grindMode").textContent=s.grind_mode||"—";
+
+  var net=$("netList");
+  if(net)net.innerHTML=[
+    ["State",s.status||"—"],["Mode",s.mode||"—"],["SSID",s.ssid||"—"],
+    ["IP address",s.ip||"—","mono"],["Host",s.host_url||"—","mono"],
+    ["Signal",s.connected?(s.rssi_dbm+" dBm"):"—","mono"]
+  ].map(function(r){return '<div class="kv"><span class="k">'+r[0]+'</span><span class="v'+(r[2]?" "+r[2]:"")+'">'+r[1]+'</span></div>'}).join("");
+
+  if($("ssid")&&!$("ssid").value)$("ssid").value=s.connected?(s.ssid||""):"";
+}
+
+function renderScan(list){
+  var el=$("scanList");if(!el)return;
+  if(!list||!list.length){el.innerHTML='<div class="kv" style="color:var(--muted)">No networks found</div>';return}
+  el.innerHTML=list.map(function(n){
+    return '<div class="kv"><span class="k">'+n.ssid+(n.secure?" 🔒":"")+'</span><span class="v mono">'+n.rssi+' dBm</span></div>';
+  }).join("");
+}
+function doScan(){
+  var b=$("scanBtn");if(b){b.disabled=true;b.textContent="Scanning…"}
+  api("/api/wifi/scan").then(function(d){renderScan(d.networks||[])}).catch(function(){renderScan([])}).then(function(){
+    if(b){b.disabled=false;b.textContent="Scan networks"}
+  });
+}
+function connectWifi(){
+  var ssid=$("ssid").value,pass=$("wifiPassword").value;
+  if(!ssid){toast("Enter a network name first",true);return}
+  var body=new URLSearchParams();body.set("ssid",ssid);body.set("password",pass);
+  fetch("/wifi",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body})
+    .then(function(){toast("Connecting… the page will reload");setTimeout(function(){location.reload()},1200)})
+    .catch(function(){toast("Could not reach the grinder",true)});
+}
+function forgetWifi(){
+  fetch("/wifi/clear",{method:"POST"})
+    .then(function(){toast("Network forgotten");setTimeout(function(){location.reload()},1200)})
+    .catch(function(){toast("Could not reach the grinder",true)});
 }
 
 function loadStatus(){return api("/api/status").then(renderStatus).catch(function(){})}
@@ -365,6 +422,9 @@ function init(){
     var target=$(b.dataset.anchor);
     if(target)target.scrollIntoView({behavior:"smooth"});
   })})(navBtns[ni]);
+  if($("scanBtn"))$("scanBtn").addEventListener("click",doScan);
+  if($("wifiConnectBtn"))$("wifiConnectBtn").addEventListener("click",connectWifi);
+  if($("wifiForgetBtn"))$("wifiForgetBtn").addEventListener("click",forgetWifi);
   var form=$("settingsForm");
   if(form)form.addEventListener("submit",function(e){
     e.preventDefault();

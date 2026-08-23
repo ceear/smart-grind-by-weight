@@ -211,7 +211,25 @@ button{cursor:pointer}
     <button id="wifiForgetBtn" class="btn danger" type="button">Forget network</button>
   </div>
 </section>
-      <!-- Task 8: systemSection -->
+      <section id="systemSection" class="card settingssection">
+  <div class="cardhead"><div><h2>System &amp; updates</h2><span class="sub" style="color:var(--muted);font-size:13px">Build information and firmware updates</span></div></div>
+  <div class="kvlist" id="sysList"><div class="kv"><span class="k">Firmware</span><span class="v">Loading&hellip;</span></div></div>
+
+  <div class="sec-label">Diagnostic log<span class="preview-badge">Preview</span></div>
+  <div class="group"><div class="row row--stack"><span class="rd">On-device diagnostic log capture is not available over the web API yet.</span></div></div>
+
+  <div class="sec-label">Automatic updates<span class="preview-badge">Preview</span></div>
+  <div class="group"><div class="row row--stack"><span class="rd">GitHub-based update checks are not implemented &mdash; use manual firmware upload below.</span></div></div>
+  <div class="actions">
+    <button id="checkUpdateBtn" class="btn secondary small" type="button">Check for updates</button>
+  </div>
+
+  <div class="sec-label">Manual firmware file</div>
+  <form method="post" action="/ota" enctype="multipart/form-data">
+    <div class="group"><div class="row row--stack"><input type="file" name="firmware" accept=".bin" required><button class="btn" type="submit">Upload firmware</button></div></div>
+  </form>
+  <p class="sub" style="font-size:13px;margin-top:10px">Uploading firmware reboots the grinder. Do not power off during the update.</p>
+</section>
       <div class="savebar"><span class="sub" id="settingsMessage" style="margin-right:auto;color:var(--muted);font-size:13px">Changes are stored on the grinder.</span><button class="btn" type="submit">Save settings</button></div>
     </div>
   </form>
@@ -230,6 +248,8 @@ var $=function(id){return document.getElementById(id)};
 
 function toast(text,isError){var t=$("toast");if(!t)return;clearTimeout(toast._t);t.textContent=text;t.className="toast show"+(isError?" error":"");toast._t=setTimeout(function(){t.className="toast"},3500)}
 function previewNotice(){toast("Diese Funktion ist in dieser Vorschau noch nicht mit der Firmware verbunden.")}
+function fmtUptime(sec){sec=Number(sec)||0;var d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);if(d)return d+"d "+h+"h "+m+"m";if(h)return h+"h "+m+"m";return m+"m "+(sec%60)+"s"}
+function fmtKb(b){return Math.round(Number(b)/1024)+" KB"}
 function setMsg(id,text,kind){var el=$(id);if(!el)return;el.textContent=text;el.className="message"+(kind?" msg--"+kind:"")}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]})}
 
@@ -332,6 +352,13 @@ function renderStatus(s){
     ["State",s.status||"—"],["Mode",s.mode||"—"],["SSID",s.ssid||"—"],
     ["IP address",s.ip||"—","mono"],["Host",s.host_url||"—","mono"],
     ["Signal",s.connected?(s.rssi_dbm+" dBm"):"—","mono"]
+  ].map(function(r){return '<div class="kv"><span class="k">'+r[0]+'</span><span class="v'+(r[2]?" "+r[2]:"")+'">'+esc(r[1])+'</span></div>'}).join("");
+
+  var sys=$("sysList");
+  if(sys)sys.innerHTML=[
+    ["Firmware",s.version||"—","mono"],["Build","#"+(s.build||"—"),"mono"],
+    ["Uptime",fmtUptime(s.uptime)],["Free memory",fmtKb(s.heap_free)+" / "+fmtKb(s.heap_total)],
+    ["Last reset",s.reset_reason||"—"]
   ].map(function(r){return '<div class="kv"><span class="k">'+r[0]+'</span><span class="v'+(r[2]?" "+r[2]:"")+'">'+esc(r[1])+'</span></div>'}).join("");
 
   if($("ssid")&&!$("ssid").value)$("ssid").value=s.connected?(s.ssid||""):"";
@@ -438,6 +465,7 @@ function init(){
     setMsg("grindPreviewMessage","Remote start is not available in this firmware yet.","warn");
     previewNotice();
   });
+  if($("checkUpdateBtn"))$("checkUpdateBtn").addEventListener("click",previewNotice);
   load();
   setInterval(loadStatus,5000);
 }

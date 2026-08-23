@@ -129,7 +129,18 @@ button{cursor:pointer}
     </div>
   </div>
 </section>
-    <section class="panel" data-tab="history" hidden><!-- Task 3 --></section>
+    <section class="panel" data-tab="history" hidden>
+  <div class="hero">
+    <div><div class="eyebrow">On-device archive<span class="preview-badge">Preview</span></div><h1>Grind history</h1><p class="sub">Example data &mdash; session logging is not yet exposed over the web API.</p></div>
+  </div>
+  <div class="grid metrics" style="margin-bottom:14px">
+    <div class="metric"><label>Saved grinds</label><strong id="historyCount">&mdash;</strong></div>
+    <div class="metric"><label>Average error</label><strong id="averageError">&mdash;</strong></div>
+    <div class="metric"><label>Consistency</label><strong id="consistency">&mdash;</strong></div>
+  </div>
+  <div class="card"><div class="cardhead"><h2>Sessions</h2></div><div id="historyList" class="grid"></div></div>
+  <div id="historyDetail" class="card" style="margin-top:14px"></div>
+</section>
     <section class="panel" data-tab="settings" hidden><!-- Tasks 4-8 --></section>
   </div>
 </div>
@@ -188,6 +199,7 @@ function activateTab(name){
   var n=document.querySelectorAll("[data-nav]");
   for(i=0;i<n.length;i++)n[i].classList.toggle("active",n[i].dataset.nav===name);
   var t=$("navTitle");if(t)t.textContent=TITLES[name];
+  if(name==="history")loadHistoryPreview();
   try{localStorage.setItem("gbw-tab",name)}catch(e){}
   window.scrollTo(0,0);
 }
@@ -239,6 +251,50 @@ function renderStatus(s){
 function loadStatus(){return api("/api/status").then(renderStatus).catch(function(){})}
 function loadSettings(){return api("/api/settings").then(renderSettings).catch(function(){})}
 function load(){return loadStatus().then(loadSettings)}
+
+/* ---- history: fixture data & preview ---- */
+var HISTORY_FIXTURE = [
+  { id: 1032, timestamp: Math.floor(Date.now()/1000)-3600, result: "Perfect", mode: "weight", target_weight: 18.0, error_grams: -0.08 },
+  { id: 1031, timestamp: Math.floor(Date.now()/1000)-9000, result: "Good", mode: "weight", target_weight: 9.0, error_grams: 0.15 },
+  { id: 1028, timestamp: Math.floor(Date.now()/1000)-2*86400, result: "Over", mode: "weight", target_weight: 14.0, error_grams: 0.32 },
+  { id: 1024, timestamp: Math.floor(Date.now()/1000)-4*86400, result: "Perfect", mode: "weight", target_weight: 18.0, error_grams: -0.03 }
+];
+var historyLoaded=false, historySelected=null;
+
+function historyDate(s){return new Date(s.timestamp*1000).toLocaleString()}
+function signed(n,d){d=d===undefined?2:d;n=Number(n);return (n>0?"+":"")+n.toFixed(d)}
+
+function renderHistoryList(){
+  var list=$("historyList");
+  list.innerHTML=HISTORY_FIXTURE.map(function(s){
+    return '<button type="button" class="btn secondary" style="text-align:left" data-id="'+s.id+'">'
+      +historyDate(s)+' &mdash; '+s.result+' ('+signed(-s.error_grams)+' g vs '+s.target_weight.toFixed(1)+' g target)</button>';
+  }).join("");
+  var btns=list.querySelectorAll("button");
+  for(var i=0;i<btns.length;i++)(function(b){b.addEventListener("click",function(){selectHistory(+b.dataset.id)})})(btns[i]);
+}
+function selectHistory(id){
+  historySelected=HISTORY_FIXTURE.filter(function(s){return s.id===id})[0];
+  var d=$("historyDetail");
+  if(!historySelected){d.innerHTML="";return}
+  d.innerHTML='<div class="cardhead"><h3>'+historyDate(historySelected)+'</h3></div>'
+    +'<div class="grid metrics"><div class="metric"><label>Target</label><strong>'+historySelected.target_weight.toFixed(1)+' g</strong></div>'
+    +'<div class="metric"><label>Final</label><strong>'+(historySelected.target_weight+historySelected.error_grams).toFixed(2)+' g</strong></div>'
+    +'<div class="metric"><label>Error</label><strong>'+signed(-historySelected.error_grams)+' g</strong></div></div>';
+}
+function loadHistoryPreview(){
+  if(historyLoaded)return;
+  historyLoaded=true;
+  var errors=HISTORY_FIXTURE.map(function(s){return s.error_grams});
+  var abs=errors.map(Math.abs);
+  $("historyCount").textContent=HISTORY_FIXTURE.length;
+  $("averageError").textContent=(abs.reduce(function(a,b){return a+b},0)/abs.length).toFixed(2)+" g";
+  var avg=errors.reduce(function(a,b){return a+b},0)/errors.length;
+  var sd=Math.sqrt(errors.reduce(function(a,b){return a+Math.pow(b-avg,2)},0)/errors.length);
+  $("consistency").textContent="±"+sd.toFixed(2)+" g";
+  renderHistoryList();
+  selectHistory(HISTORY_FIXTURE[0].id);
+}
 
 function init(){
   initTheme();

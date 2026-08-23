@@ -25,27 +25,34 @@ const DEFAULT_SETTINGS = {
   }
 };
 
+// file:// pages can't be intercepted by page.route() - Chromium rejects fetch()
+// from a file:// origin before Playwright's network layer ever sees it. Instead,
+// override window.fetch directly in the page's own JS context via an init script,
+// which runs before web/GrindByWeight.html's own <script> executes.
 export async function openPage({ status = DEFAULT_STATUS, settings = DEFAULT_SETTINGS, networks = [] } = {}) {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const consoleErrors = [];
   page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error') {
-      const text = m.text();
-      // Filter out expected Fetch API errors from file:// protocol (page handles them gracefully)
-      if (!text.includes('Fetch API cannot load file:///api')) {
-        consoleErrors.push('console: ' + text);
-      }
-    }
-  });
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push('console: ' + m.text()); });
 
-  await page.route('**/api/status', (route) => route.fulfill({ json: status }));
-  await page.route('**/api/settings', (route) => {
-    if (route.request().method() === 'POST') return route.fulfill({ json: { ok: true } });
-    return route.fulfill({ json: settings });
-  });
-  await page.route('**/api/wifi/scan', (route) => route.fulfill({ json: { networks } }));
+  await page.addInitScript(({ status, settings, networks }) => {
+    const jsonResponse = (obj) => Promise.resolve(new Response(JSON.stringify(obj), {
+      status: 200, headers: { 'Content-Type': 'application/json' }
+    }));
+    window.fetch = function (input, init) {
+      const url = typeof input === 'string' ? input : input.url;
+      const path = url.split('?')[0];
+      const method = ((init && init.method) || 'GET').toUpperCase();
+      if (path === '/api/status' && method === 'GET') return jsonResponse(status);
+      if (path === '/api/settings' && method === 'GET') return jsonResponse(settings);
+      if (path === '/api/settings' && method === 'POST') return jsonResponse({ ok: true });
+      if (path === '/api/wifi/scan' && method === 'GET') return jsonResponse({ networks });
+      if (path === '/wifi' && method === 'POST') return jsonResponse({ ok: true });
+      if (path === '/wifi/clear' && method === 'POST') return jsonResponse({ ok: true });
+      return Promise.reject(new Error('unmocked fetch: ' + method + ' ' + url));
+    };
+  }, { status, settings, networks });
 
   await page.goto('file://' + PAGE_PATH);
   await page.waitForTimeout(300);

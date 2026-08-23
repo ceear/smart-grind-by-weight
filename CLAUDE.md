@@ -23,6 +23,34 @@ python3 tools/grinder.py analyze
 - `python3 tools/grinder.py info` - Get device system information
 - `python3 tools/grinder.py clean` - Clean build artifacts
 
+## Architecture Rules (binding — read before changing tasks, memory, or dependencies)
+
+Full text with rationale, review checklist and known deviations: **`docs/ARCHITECTURE_RULES.md`**.
+
+These are constraints, not preferences. The grind loop runs at 20 ms; a stall longer than one cycle makes the stop decision late, and a late stop is an overdose. If a change cannot satisfy a rule, redesign the change — do not relax the rule.
+
+**Priority hierarchy: grinding always wins, then the display, then everything else.**
+
+```
+Core 0 — real-time, exclusive          Core 1 — everything else
+  WeightSampling  P4  20ms               Bluetooth  P3  20ms  (*)
+  GrindControl    P3  20ms               UIRender   P2  16ms
+                                         FileIO     P1 100ms
+  Nothing else may run here.             Network    P1  10ms
+```
+(*) Known deviation: BLE currently outranks the UI — see `docs/ARCHITECTURE_RULES.md` §7.
+
+* **Core 0 is reserved.** No new task on Core 0, and never create a task unpinned (`tskNO_AFFINITY`/core `-1`) — the scheduler may place it there.
+* **New feature tasks run at priority 1 on Core 1.** Priority 3 and 4 belong to the grind path.
+* **Pin third-party library tasks explicitly** in `platformio.ini` before merging the library. Library defaults are often hostile (AsyncTCP defaults to priority 10, unpinned). Check with `grep -rn "xTaskCreate" .pio/libdeps/*/<lib>/src/`.
+* **Blocking calls** (`delay()`, filesystem I/O, flash writes, TLS, `portMAX_DELAY`) only inside a priority ≤ 1 Core 1 task — never in an unpinned library callback, never inside `portENTER_CRITICAL`, never on the UI task beyond one 16 ms frame.
+* **Never call into another task's subsystem directly.** Use the generation-counter poll (`SettingsService::generation_` → `UIManager::update()`) or a command queue. Direct calls into GrindController/Grinder/WeightSensor from network, BLE or UI callbacks are forbidden; lock-free read-only getters are fine.
+* **No flash/NVS writes during an active grind** — they suspend the instruction cache on both cores. Skip writes when the value is unchanged.
+* **Memory:** static/stack over heap; no `String` concatenation in loops (use `snprintf` into sized buffers); large static assets served from flash via `send_P()`, never copied into a `String`; no JSON library; LVGL stays in PSRAM.
+* **Dependencies:** no external library without written justification — the Arduino core already provides `WebServer`, `DNSServer`, `WiFi`, `ESPmDNS`, `Preferences`. Flash budget ceiling is 85 % of the 3.145.728 B app partition (currently ~74 %).
+* **Minimal architectural change.** Integrate into the existing layers and reuse existing coordination primitives. All settings go through the `SettingsService` registry — never write settings directly to NVS.
+* **Keep the network layer read-mostly.** No write path into grind control without an explicit product decision; its absence is a deliberate design property.
+
 ## Architecture
 
 **4-Layer Architecture:**

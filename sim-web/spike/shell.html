@@ -1,0 +1,15 @@
+<!-- sim-web/spike/shell.html -->
+<!doctype html>
+<html><head><meta charset="utf-8"><title>LVGL spike</title></head>
+<body>
+<canvas id="canvas" width="280" height="456" oncontextmenu="event.preventDefault()"></canvas>
+<script>
+  // Emscripten resolves the "#canvas" GL/SDL target via Module['canvas'], not
+  // a DOM query -- without this, SDL2's context creation crashes on an
+  // undefined canvas.
+  var Module = {
+    canvas: document.getElementById('canvas')
+  };
+</script>
+{{{ SCRIPT }}}
+</body></html>

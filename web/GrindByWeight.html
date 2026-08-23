@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101510">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23527d42'/%3E%3Cpath d='M22.9 7.1c4.4 4.4 2.9 12.7-2.7 17.1S7.6 27.1 4.8 22.3 4.3 10.1 10 6.2s9.4-2.5 12.9.9Z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M8.4 23.5c4.7-2.7 3.5-6.2 2.5-9.3-.9-2.8-1.6-5.2 1.7-8.4' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>Smart Grind</title>
 <style>
 :root{--bg:#f3f5ef;--surface:#fbfcf8;--card:#fff;--raised:#edf2e9;--text:#1b241b;--muted:#657064;--line:#d8e0d4;--accent:#527d42;--accent2:#39745b;--danger:#b8453f;--warning:#9a681c;--shadow:0 18px 45px #24352118;--radius:18px}
@@ -15,12 +16,10 @@ html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;transition:background .2s,color .2s;padding-bottom:92px}
 button,input,select{font:inherit}
 button{cursor:pointer}
-.shell{width:min(720px,100%);margin:auto;padding:0 18px 40px}
-.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 2px 14px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(16px)}
-.topbar .brand{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.topbar h1{margin:2px 0 0;font-size:25px;font-weight:800;letter-spacing:-.03em}
-.iconbtn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer;flex:none;font-size:17px}
+.shell{width:min(1120px,100%);margin:auto;padding:22px 22px 40px}
+.iconbtn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer;flex:none;font-size:17px;box-shadow:var(--shadow)}
 .iconbtn:hover{background:var(--raised)}
+.theme-float{position:fixed;top:18px;right:18px;z-index:25}
 .panel[hidden]{display:none}
 .panel{animation:fade .2s ease}
 @keyframes fade{from{opacity:.4;transform:translateY(4px)}}
@@ -32,12 +31,21 @@ button{cursor:pointer}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
 .cardhead h2,.cardhead h3{margin:0;letter-spacing:-.02em}
 .metric{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
-.metric label{display:block;color:var(--muted);font-size:11.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
-.metric strong{font-size:clamp(22px,4vw,32px);letter-spacing:-.03em}
+.metric label{display:block;color:var(--muted);font-size:11.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.metric strong{font-size:clamp(22px,4vw,32px);letter-spacing:-.03em;margin-right:.3em}
 .metric small{color:var(--muted)}
 .metrics{grid-template-columns:repeat(3,1fr)}
+.profiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.profile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column}
+.profile h3{font-size:14px;margin:0 0 10px;letter-spacing:-.01em}
+.history-list{display:grid;gap:9px}
+.shot{width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--text);padding:13px 14px;border-radius:13px;display:grid;grid-template-columns:1fr auto;gap:3px 12px}
+.shot:hover,.shot.active{border-color:var(--accent);background:var(--raised)}
+.shot strong{font-size:15px;font-weight:650}
+.shot span,.shot small{color:var(--muted)}
+.shot .result{color:var(--accent);font-weight:750}
 .btn{border:0;border-radius:12px;padding:12px 16px;background:var(--accent);color:#12200f;font-weight:800;transition:opacity .15s,transform .05s}
-:root[data-theme=light] .btn,:root:not([data-theme=dark]) .btn{color:#fff}
+:root[data-theme=light] .btn:not(.secondary):not(.danger),:root:not([data-theme=dark]) .btn:not(.secondary):not(.danger){color:#fff}
 .btn:active{transform:translateY(1px)}
 .btn.secondary{background:var(--raised);color:var(--text);border:1px solid var(--line)}
 .btn.danger{background:var(--danger);color:#fff}
@@ -76,7 +84,7 @@ button{cursor:pointer}
 .range input[type=range]{accent-color:var(--accent);width:100%}
 .range output{font-size:13px;font-weight:700;color:var(--accent);text-align:right}
 .formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-.savebar{position:sticky;bottom:80px;display:flex;justify-content:flex-end;align-items:center;gap:10px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(14px);padding:12px;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);z-index:10;margin-top:16px}
+.savebar{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface);padding:12px;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);margin-top:16px}
 .settings-layout{grid-template-columns:150px minmax(0,1fr);align-items:start}
 .settingsnav{position:sticky;top:80px;padding:8px}
 .settingsnav button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--muted);padding:9px 11px;border-radius:10px;font-weight:650;font-size:13.5px}
@@ -91,25 +99,23 @@ button{cursor:pointer}
 .tabbar button.active{color:var(--accent)}
 .tabbar button .ico{display:grid;place-items:center;width:46px;height:30px;border-radius:999px}
 .tabbar button.active .ico{background:color-mix(in srgb,var(--accent) 16%,transparent)}
-@media(max-width:640px){.metrics,.checks,.formgrid{grid-template-columns:1fr}.settings-layout{grid-template-columns:1fr}.settingsnav{display:none}}
+@media(max-width:760px){.shell{padding:18px 16px 40px}.metrics,.checks,.formgrid,.profiles{grid-template-columns:1fr}.settings-layout{grid-template-columns:1fr}.settingsnav{display:none}.theme-float{top:14px;right:14px}}
 </style>
 </head>
 <body>
+<button id="themeToggle" class="iconbtn theme-float" type="button" aria-label="Toggle theme"></button>
 <div class="shell">
-  <header class="topbar">
-    <div><div class="brand">Smart Grind</div><h1 id="navTitle">Status</h1></div>
-    <button id="themeToggle" class="iconbtn" type="button" aria-label="Toggle theme"></button>
-  </header>
   <div class="panels">
     <section class="panel" data-tab="status">
   <div class="hero">
-    <div><div class="eyebrow">Grind by weight</div><h1>Ready when you are.</h1><p class="sub">Live reading from the scale.</p></div>
+    <div><div class="eyebrow">Grind by weight</div><h1>Ready when you are.</h1><p class="sub" id="statusSub">Live reading from the scale.</p></div>
+    <button id="grindPlayButton" class="btn" type="button" style="width:56px;height:56px;border-radius:50%;padding:0;font-size:20px;flex:none" aria-label="Start grind" title="Start grind">&#9654;</button>
   </div>
 
   <div class="grid metrics">
     <div class="metric"><label>Weight</label><strong id="weight">&mdash;</strong><small>grams</small></div>
-    <div class="metric"><label>State</label><strong id="grindState" style="font-size:20px">&mdash;</strong><small id="grindMode">&mdash;</small></div>
-    <div class="metric"><label>Target profile<span class="preview-badge">Preview</span></label><strong style="font-size:20px">&mdash;</strong><small>not connected yet</small></div>
+    <div class="metric"><label>Flow<span class="preview-badge">Preview</span></label><strong>&mdash;</strong><small>g/s</small></div>
+    <div class="metric"><label>Progress<span class="preview-badge">Preview</span></label><strong>&mdash;</strong><small id="grindPhase">Idle</small></div>
   </div>
 
   <div class="card" style="margin-top:14px">
@@ -118,14 +124,6 @@ button{cursor:pointer}
       <button class="btn secondary" type="button" disabled>Single<br><strong>&mdash;</strong></button>
       <button class="btn secondary" type="button" disabled>Double<br><strong>&mdash;</strong></button>
       <button class="btn secondary" type="button" disabled>Custom<br><strong>&mdash;</strong></button>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:14px">
-    <div class="cardhead"><div><h2>Live grind<span class="preview-badge">Preview</span></h2><span class="sub" style="color:var(--muted);font-size:13px">Remote start/stop is not wired to the grinder yet</span></div></div>
-    <div class="actions">
-      <button id="grindPlayButton" class="btn" type="button" style="width:62px;height:62px;border-radius:50%;padding:0;font-size:22px" aria-label="Start grind" title="Start grind">&#9654;</button>
-      <div id="grindPreviewMessage" class="message">Tap play to see the preview message.</div>
     </div>
   </div>
 </section>
@@ -138,7 +136,7 @@ button{cursor:pointer}
     <div class="metric"><label>Average error</label><strong id="averageError">&mdash;</strong></div>
     <div class="metric"><label>Consistency</label><strong id="consistency">&mdash;</strong></div>
   </div>
-  <div class="card"><div class="cardhead"><h2>Sessions</h2></div><div id="historyList" class="grid"></div></div>
+  <div class="card"><div class="cardhead"><h2>Sessions</h2></div><div id="historyList" class="history-list"></div></div>
   <div id="historyDetail" class="card" style="margin-top:14px"></div>
 </section>
     <section class="panel" data-tab="settings" hidden>
@@ -158,10 +156,10 @@ button{cursor:pointer}
           <label class="field"><span>Active profile</span><select disabled><option>Single</option><option selected>Double</option><option>Custom</option></select></label>
           <label class="field"><span>Grind mode</span><select id="grind_mode"><option value="0">Weight</option><option value="1">Time</option></select></label>
         </div>
-        <div class="grid" style="grid-template-columns:repeat(3,1fr)">
-          <div class="group"><div class="row row--stack"><span class="rt">Single</span></div><div class="row row--stack"><span class="rd">Weight (g)</span><input class="input" type="number" value="9.0" disabled></div><div class="row row--stack"><span class="rd">Time (s)</span><input class="input" type="number" value="4.0" disabled></div></div>
-          <div class="group"><div class="row row--stack"><span class="rt">Double</span></div><div class="row row--stack"><span class="rd">Weight (g)</span><input class="input" type="number" value="18.0" disabled></div><div class="row row--stack"><span class="rd">Time (s)</span><input class="input" type="number" value="7.5" disabled></div></div>
-          <div class="group"><div class="row row--stack"><span class="rt">Custom</span></div><div class="row row--stack"><span class="rd">Weight (g)</span><input class="input" type="number" value="14.0" disabled></div><div class="row row--stack"><span class="rd">Time (s)</span><input class="input" type="number" value="6.0" disabled></div></div>
+        <div class="profiles">
+          <div class="profile"><h3>Single</h3><label class="field"><span>Weight (g)</span><input class="input" type="number" value="9.0" disabled></label><label class="field" style="margin-top:9px"><span>Time (s)</span><input class="input" type="number" value="4.0" disabled></label></div>
+          <div class="profile"><h3>Double</h3><label class="field"><span>Weight (g)</span><input class="input" type="number" value="18.0" disabled></label><label class="field" style="margin-top:9px"><span>Time (s)</span><input class="input" type="number" value="7.5" disabled></label></div>
+          <div class="profile"><h3>Custom</h3><label class="field"><span>Weight (g)</span><input class="input" type="number" value="14.0" disabled></label><label class="field" style="margin-top:9px"><span>Time (s)</span><input class="input" type="number" value="6.0" disabled></label></div>
         </div>
       </section>
       <section id="grindingSection" class="card settingssection">
@@ -288,13 +286,12 @@ function initTheme(){
 
 /* ---- tab navigation ---- */
 function activateTab(name){
-  var TABS=["status","history","settings"],TITLES={status:"Status",history:"History",settings:"Settings"};
+  var TABS=["status","history","settings"];
   if(TABS.indexOf(name)<0)name="status";
   var p=document.querySelectorAll(".panel"),i;
   for(i=0;i<p.length;i++)p[i].hidden=p[i].dataset.tab!==name;
   var n=document.querySelectorAll("[data-nav]");
   for(i=0;i<n.length;i++)n[i].classList.toggle("active",n[i].dataset.nav===name);
-  var t=$("navTitle");if(t)t.textContent=TITLES[name];
   if(name==="history")loadHistoryPreview();
   try{localStorage.setItem("gbw-tab",name)}catch(e){}
   window.scrollTo(0,0);
@@ -345,14 +342,14 @@ function renderSettings(x){
 }
 function renderStatus(s){
   if($("weight"))$("weight").textContent=(Number(s.weight||0)).toFixed(1);
-  if($("grindState"))$("grindState").textContent=s.grind_state||"—";
-  if($("grindMode"))$("grindMode").textContent=s.grind_mode||"—";
+  if($("grindPhase"))$("grindPhase").textContent=s.grind_state||"Idle";
+  if($("statusSub"))$("statusSub").textContent=(s.grind_mode?s.grind_mode+" mode":"Live reading")+" · "+(s.grind_state||"Idle");
 
   var net=$("netList");
   if(net)net.innerHTML=[
     ["State",s.status||"—"],["Mode",s.mode||"—"],["SSID",s.ssid||"—"],
     ["IP address",s.ip||"—","mono"],["Host",s.host_url||"—","mono"],
-    ["Signal",s.connected?(s.rssi_dbm+" dBm"):"—","mono"],
+    ["Signal",s.connected&&s.rssi_dbm!=null?(s.rssi_dbm+" dBm"):"—","mono"],
     ["MAC",s.mac||"—","mono"]
   ].map(function(r){return '<div class="kv"><span class="k">'+r[0]+'</span><span class="v'+(r[2]?" "+r[2]:"")+'">'+esc(r[1])+'</span></div>'}).join("");
 
@@ -417,14 +414,16 @@ function signed(n,d){d=d===undefined?2:d;n=Number(n);return (n>0?"+":"")+n.toFix
 function renderHistoryList(){
   var list=$("historyList");
   list.innerHTML=HISTORY_FIXTURE.map(function(s){
-    return '<button type="button" class="btn secondary" style="text-align:left" data-id="'+s.id+'">'
-      +historyDate(s)+' &mdash; '+esc(s.result)+' ('+signed(-s.error_grams)+' g vs '+s.target_weight.toFixed(1)+' g target)</button>';
+    return '<button type="button" class="shot'+(historySelected&&historySelected.id===s.id?" active":"")+'" data-id="'+s.id+'">'
+      +'<strong>'+historyDate(s)+'</strong><span class="result">'+esc(s.result)+'</span>'
+      +'<small>'+s.target_weight.toFixed(1)+' g target</small><small>'+signed(-s.error_grams)+' g</small></button>';
   }).join("");
   var btns=list.querySelectorAll("button");
   for(var i=0;i<btns.length;i++)(function(b){b.addEventListener("click",function(){selectHistory(+b.dataset.id)})})(btns[i]);
 }
 function selectHistory(id){
   historySelected=HISTORY_FIXTURE.filter(function(s){return s.id===id})[0];
+  renderHistoryList();
   var d=$("historyDetail");
   if(!historySelected){d.innerHTML="";return}
   d.innerHTML='<div class="cardhead"><h3>'+historyDate(historySelected)+'</h3></div>'
@@ -466,10 +465,7 @@ function init(){
       .then(function(){setMsg("settingsMessage","Settings saved","ok");load()})
       .catch(function(err){setMsg("settingsMessage",err.message,"warn")});
   });
-  if($("grindPlayButton"))$("grindPlayButton").addEventListener("click",function(){
-    setMsg("grindPreviewMessage","Remote start is not available in this firmware yet.","warn");
-    previewNotice();
-  });
+  if($("grindPlayButton"))$("grindPlayButton").addEventListener("click",previewNotice);
   if($("checkUpdateBtn"))$("checkUpdateBtn").addEventListener("click",previewNotice);
   load();
   setInterval(loadStatus,5000);

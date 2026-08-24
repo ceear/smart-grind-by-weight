@@ -30,18 +30,24 @@ Windows-only `sim/` does. Two tiers of coverage, on purpose:
   then do nothing, because no control path sits behind them.
 
   Where a menu entry would start something physical (calibration, the motor,
-  wiping flash), the simulator follows it as far as it is still pure UI and
-  then says outright that this is the boundary, in a clearly-marked
-  SIMULATOR notice. That notice is the one piece of deliberately non-device
-  UI in the whole harness — it exists so a dead end reads as "left out on
-  purpose" rather than "broken".
+  wiping flash), the simulator follows it as far as it is still pure UI —
+  through the confirmation dialog, and through the Calibration and Auto-Tune
+  screens themselves — and then says outright that this is the boundary, in
+  a clearly-marked SIMULATOR notice. That notice is the one piece of
+  deliberately non-device UI in the whole harness — it exists so a dead end
+  reads as "left out on purpose" rather than "broken".
 
-The Calibration and Autotune screens, the Edit dialog, OTA, and the
-PurgeConfirm popup are not included — they're reached through a navigation
-layer this simulator doesn't build, and `menu_screen.cpp` never references
-any of them directly (confirmed by grep, not assumed). `ConfirmScreen` *is*
-included: it is pure LVGL with no hardware coupling, and it carries the
-safety wording that makes the menu's destructive actions understandable.
+The Edit dialog, OTA, and the PurgeConfirm popup are not included — they're
+reached through a navigation layer this simulator doesn't build, and
+`menu_screen.cpp` never references any of them directly (confirmed by grep,
+not assumed).
+
+`ConfirmScreen`, `CalibrationScreen` and `AutoTuneScreen` *are* included, as
+part of the same visual-only tier as the menu: they are the screens the
+menu's Tools entries lead to, they are pure LVGL, and leaving them out made
+those entries look broken. Calibration walks all four of its real steps and
+auto-tune plays its real console and result screen — on fixed demo readings,
+since there is no load cell or motor here.
 
 ## Setup (one-time)
 

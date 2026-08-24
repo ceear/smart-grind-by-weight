@@ -6,6 +6,10 @@
 #include "ui/screens/grinding_screen_arc.h"
 #include "ui/screens/grinding_screen_chart.h"
 #include "ui/screens/confirm_screen.h"
+#include "ui/screens/calibration_screen.h"
+// Shadowed like menu_screen.h (its own "../../controllers/autotune_controller.h"
+// must land on the stand-in), so the bare spec resolves via ${SHADOW_ROOT}/ui.
+#include "screens/autotune_screen.h"
 // "screens/menu_screen.h" (not "ui/screens/menu_screen.h") matches the same
 // include-spec production code uses (see src/ui/ui_manager.h) and, given
 // this target's -I search order, is what lands on the shadow copy of
@@ -40,9 +44,12 @@ GrindingScreenArc arc_screen;
 GrindingScreenChart chart_screen;
 MenuScreen menu_screen;
 ConfirmScreen confirm_screen;
+CalibrationScreen calibration_screen;
+AutoTuneScreen autotune_screen;
 lv_obj_t* sim_notice = nullptr;
 lv_obj_t* sim_notice_text = nullptr;
 const char* pending_notice = nullptr;
+void (*pending_confirm_action)() = nullptr;
 BluetoothManager stub_bluetooth;
 GrindController stub_grind_controller;
 DiagnosticsController stub_diagnostics;
@@ -206,21 +213,127 @@ void sim_notice_ok_event(lv_event_t*) {
 // the matching MenuUIController::handle_* call. Cancel behaves exactly as on
 // the device (back to the menu); confirming is where the simulator stops and
 // says so.
+// `notice` is what confirming leads to when the simulator has nothing further
+// to show. Where it does - auto-tune has a real console and result screen -
+// pass `action` instead and the dialog hands over to it.
 void show_device_confirm(const char* title, const char* message, const char* confirm_text,
-                         uint32_t confirm_color, const char* notice) {
+                         uint32_t confirm_color, const char* notice, void (*action)() = nullptr) {
     pending_notice = notice;
+    pending_confirm_action = action;
     menu_screen.hide();
     confirm_screen.show(title, message, confirm_text, lv_color_hex(confirm_color));
 }
 
 void confirm_ok_event(lv_event_t*) {
     confirm_screen.hide();
-    show_sim_notice(pending_notice);
+    if (pending_confirm_action) {
+        pending_confirm_action();
+    } else {
+        show_sim_notice(pending_notice);
+    }
 }
 
 void confirm_cancel_event(lv_event_t*) {
     confirm_screen.hide();
     menu_screen.show();
+}
+
+// --- Calibration: a walkthrough of the real screen's four steps -------------
+// set_step() drives all of the screen's own labels and button states, so the
+// harness only has to advance the step and feed the readings the load cell
+// would supply. On the device the OK button unlocks when a stable weight (or
+// a finished noise measurement) arrives; there is no load cell here, so it is
+// re-enabled directly - that is the one thing faked, and it is what makes the
+// steps walkable at all.
+void calibration_apply_step(CalibrationStep step) {
+    calibration_screen.set_step(step);
+    switch (step) {
+        case CAL_STEP_EMPTY:
+            calibration_screen.update_current_weight(0.0f);
+            break;
+        case CAL_STEP_WEIGHT:
+            calibration_screen.update_current_weight(100.2f);
+            calibration_screen.update_calibration_weight(100.0f);
+            calibration_screen.set_ok_button_enabled(true);
+            break;
+        case CAL_STEP_NOISE_CHECK:
+            calibration_screen.update_noise_status("Status: OK", lv_color_hex(THEME_COLOR_SUCCESS));
+            calibration_screen.update_noise_metric(0.02f);
+            calibration_screen.set_ok_button_enabled(true);
+            break;
+        case CAL_STEP_COMPLETE:
+            break;
+    }
+}
+
+void calibration_open() {
+    menu_screen.hide();
+    calibration_screen.show();
+    calibration_apply_step(CAL_STEP_EMPTY);
+}
+
+void calibration_close() {
+    calibration_screen.hide();
+    menu_screen.show();
+}
+
+void calibration_ok_event(lv_event_t*) {
+    switch (calibration_screen.get_step()) {
+        case CAL_STEP_EMPTY:       calibration_apply_step(CAL_STEP_WEIGHT); break;
+        case CAL_STEP_WEIGHT:      calibration_apply_step(CAL_STEP_NOISE_CHECK); break;
+        case CAL_STEP_NOISE_CHECK: calibration_apply_step(CAL_STEP_COMPLETE); break;
+        case CAL_STEP_COMPLETE:
+            calibration_screen.hide();
+            show_sim_notice("Nothing was calibrated.\n\n"
+                            "This walkthrough shows the real screens and steps, "
+                            "but there is no load cell behind them - the weights "
+                            "you saw are fixed demo values.");
+            break;
+    }
+}
+
+void calibration_cancel_event(lv_event_t*) {
+    calibration_close();
+}
+
+// --- Auto-tune: the real console, replayed from a canned transcript ---------
+// The device streams these lines from AutoTuneController as it pulses the
+// motor. Nothing is measured here, so a fixed transcript is written into the
+// same real console widget and followed by the real result screen.
+lv_timer_t* autotune_timer = nullptr;
+
+// The run "finishing" after a beat, so the console is actually readable before
+// the result replaces it. On the device this transition happens when the
+// controller reports COMPLETE_SUCCESS.
+void autotune_finish_cb(lv_timer_t*) {
+    autotune_timer = nullptr; // repeat_count 1 - LVGL deletes it after this call
+    autotune_screen.show_success_screen(62.0f, 68.0f);
+}
+
+void autotune_open() {
+    menu_screen.hide();
+    confirm_screen.hide();
+    autotune_screen.show();
+    autotune_screen.show_console_screen();
+    autotune_screen.append_console_message("Priming chute...");
+    autotune_screen.append_console_message("Binary search: 90ms -> miss");
+    autotune_screen.append_console_message("Binary search: 70ms -> hit");
+    autotune_screen.append_console_message("Binary search: 60ms -> miss");
+    autotune_screen.append_console_message("Verification 3/3 ok");
+    autotune_timer = lv_timer_create(autotune_finish_cb, 2500, nullptr);
+    lv_timer_set_repeat_count(autotune_timer, 1);
+}
+
+void autotune_close_event(lv_event_t*) {
+    if (autotune_timer) {
+        lv_timer_delete(autotune_timer);
+        autotune_timer = nullptr;
+    }
+    autotune_screen.hide();
+    show_sim_notice("Nothing was tuned.\n\n"
+                    "The console is a fixed transcript and the result a fixed "
+                    "number - auto-tune needs the real motor and load cell to "
+                    "measure anything.");
 }
 
 // Reaching the 4th tab does NOT open the menu - on the device it shows
@@ -405,6 +518,17 @@ int main() {
     confirm_screen.hide();
     lv_obj_add_event_cb(confirm_screen.get_confirm_button(), confirm_ok_event, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_event_cb(confirm_screen.get_cancel_button(), confirm_cancel_event, LV_EVENT_CLICKED, nullptr);
+
+    calibration_screen.create();
+    calibration_screen.hide();
+    lv_obj_add_event_cb(calibration_screen.get_ok_button(), calibration_ok_event, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(calibration_screen.get_cancel_button(), calibration_cancel_event, LV_EVENT_CLICKED, nullptr);
+
+    autotune_screen.create();
+    autotune_screen.hide();
+    lv_obj_add_event_cb(autotune_screen.get_ok_button(), autotune_close_event, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(autotune_screen.get_cancel_button(), autotune_close_event, LV_EVENT_CLICKED, nullptr);
+
     create_sim_notice();
 
     // Registered exactly as menu_controller.cpp registers its own, so the
@@ -419,12 +543,8 @@ int main() {
     EventBridgeLVGL::register_handler(ET::MENU_BACK, [](lv_event_t*) { set_menu_visible(false); });
 
     // handle_calibrate() switches straight to UIState::CALIBRATION - no dialog
-    // on the device either, so there is nothing real to show first here.
-    EventBridgeLVGL::register_handler(ET::MENU_CALIBRATE, [](lv_event_t*) {
-        show_sim_notice("Calibration is not part of this simulator.\n\n"
-                        "On the device it opens its own screen and walks you "
-                        "through placing a known weight on the load cell.");
-    });
+    // on the device, so this opens the real screen directly too.
+    EventBridgeLVGL::register_handler(ET::MENU_CALIBRATE, [](lv_event_t*) { calibration_open(); });
 
     EventBridgeLVGL::register_handler(ET::MENU_AUTOTUNE, [](lv_event_t*) {
         show_device_confirm("Auto-Tune Setup",
@@ -433,9 +553,7 @@ int main() {
                             "- Cup on scale\n\n"
                             "Process takes ~1 min.",
                             "START", THEME_COLOR_ACCENT,
-                            "Auto-Tune is not part of this simulator.\n\n"
-                            "It repeatedly runs the grinder motor and measures "
-                            "the real output to calibrate pulse timing.");
+                            /*notice=*/nullptr, autotune_open);
     });
 
     EventBridgeLVGL::register_handler(ET::MENU_MOTOR_TEST, [](lv_event_t*) {

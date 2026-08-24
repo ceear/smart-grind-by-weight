@@ -74,6 +74,12 @@ target_include_directories(lvgl PUBLIC "${CMAKE_CURRENT_LIST_DIR}")
 set(SHADOW_ROOT "${CMAKE_CURRENT_BINARY_DIR}/shadow-src")
 set(SHADOW_MENU_CPP "${SHADOW_ROOT}/ui/screens/menu_screen.cpp")
 set(SHADOW_MENU_H "${SHADOW_ROOT}/ui/screens/menu_screen.h")
+# autotune_screen.h needs the same treatment as menu_screen.h: its own
+# "../../controllers/autotune_controller.h" would otherwise resolve first-try
+# against the real src/controllers/, which drags in LittleFS, grinder.h and
+# the whole grind path. From inside the shadow tree it lands on the stand-in.
+set(SHADOW_AUTOTUNE_CPP "${SHADOW_ROOT}/ui/screens/autotune_screen.cpp")
+set(SHADOW_AUTOTUNE_H "${SHADOW_ROOT}/ui/screens/autotune_screen.h")
 set(SHADOW_HELPERS_H "${SHADOW_ROOT}/ui/ui_helpers.h")
 set(SHADOW_EVENTBRIDGE_H "${SHADOW_ROOT}/ui/event_bridge_lvgl.h")
 set(SHADOW_OVERLAY_H "${SHADOW_ROOT}/ui/components/blocking_overlay.h")
@@ -123,6 +129,7 @@ set(SHADOW_STUB_MIRROR_FILES
     hardware/WeightSensor.h
     network/wifi_manager.h
     logging/grind_logging.h
+    controllers/autotune_controller.h
 )
 set(SHADOW_STUB_MIRROR_OUTPUTS "")
 set(SHADOW_STUB_MIRROR_DEPENDS "")
@@ -134,6 +141,7 @@ endforeach()
 add_custom_command(
     OUTPUT ${SHADOW_MENU_CPP} ${SHADOW_MENU_H} ${SHADOW_HELPERS_H}
            ${SHADOW_EVENTBRIDGE_H} ${SHADOW_OVERLAY_H}
+           ${SHADOW_AUTOTUNE_CPP} ${SHADOW_AUTOTUNE_H}
            ${SHADOW_STUB_MIRROR_OUTPUTS}
     COMMAND ${CMAKE_COMMAND} -E make_directory
             "${SHADOW_ROOT}/ui/screens" "${SHADOW_ROOT}/ui/components"
@@ -141,6 +149,8 @@ add_custom_command(
             "${SHADOW_ROOT}/hardware" "${SHADOW_ROOT}/network" "${SHADOW_ROOT}/logging"
     COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/screens/menu_screen.cpp" "${SHADOW_MENU_CPP}"
     COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/screens/menu_screen.h" "${SHADOW_MENU_H}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/screens/autotune_screen.cpp" "${SHADOW_AUTOTUNE_CPP}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/screens/autotune_screen.h" "${SHADOW_AUTOTUNE_H}"
     COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/ui_helpers.h" "${SHADOW_HELPERS_H}"
     COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/event_bridge_lvgl.h" "${SHADOW_EVENTBRIDGE_H}"
     COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/components/blocking_overlay.h" "${SHADOW_OVERLAY_H}"
@@ -153,16 +163,19 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/hardware/WeightSensor.h" "${SHADOW_ROOT}/hardware/WeightSensor.h"
     COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/network/wifi_manager.h" "${SHADOW_ROOT}/network/wifi_manager.h"
     COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/logging/grind_logging.h" "${SHADOW_ROOT}/logging/grind_logging.h"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/controllers/autotune_controller.h" "${SHADOW_ROOT}/controllers/autotune_controller.h"
     DEPENDS
         "${PROJECT_ROOT}/src/ui/screens/menu_screen.cpp"
         "${PROJECT_ROOT}/src/ui/screens/menu_screen.h"
+        "${PROJECT_ROOT}/src/ui/screens/autotune_screen.cpp"
+        "${PROJECT_ROOT}/src/ui/screens/autotune_screen.h"
         "${PROJECT_ROOT}/src/ui/ui_helpers.h"
         "${PROJECT_ROOT}/src/ui/event_bridge_lvgl.h"
         "${PROJECT_ROOT}/src/ui/components/blocking_overlay.h"
         ${SHADOW_STUB_MIRROR_DEPENDS}
     COMMENT "Refreshing shadow copy of menu_screen (re-run whenever the real file changes)"
 )
-add_custom_target(shadow_menu_tree DEPENDS ${SHADOW_MENU_CPP} ${SHADOW_MENU_H} ${SHADOW_HELPERS_H} ${SHADOW_EVENTBRIDGE_H} ${SHADOW_OVERLAY_H} ${SHADOW_STUB_MIRROR_OUTPUTS})
+add_custom_target(shadow_menu_tree DEPENDS ${SHADOW_MENU_CPP} ${SHADOW_MENU_H} ${SHADOW_HELPERS_H} ${SHADOW_EVENTBRIDGE_H} ${SHADOW_OVERLAY_H} ${SHADOW_AUTOTUNE_CPP} ${SHADOW_AUTOTUNE_H} ${SHADOW_STUB_MIRROR_OUTPUTS})
 
 add_executable(smart-grind-web-sim
     main.cpp
@@ -176,7 +189,10 @@ add_executable(smart-grind-web-sim
     # needed). Shows the genuine confirmation dialogs behind the menu's
     # hardware actions instead of leaving them silently dead.
     "${PROJECT_ROOT}/src/ui/screens/confirm_screen.cpp"
+    # Same story as confirm_screen.cpp: real, unmodified, no stubs needed.
+    "${PROJECT_ROOT}/src/ui/screens/calibration_screen.cpp"
     "${SHADOW_MENU_CPP}"
+    "${SHADOW_AUTOTUNE_CPP}"
     "${CMAKE_CURRENT_LIST_DIR}/shadow-stubs/ui/event_bridge_lvgl.cpp"
     "${PROJECT_ROOT}/src/font/lv_font_montserrat_56.c"
     "${PROJECT_ROOT}/src/font/lv_font_montserrat_60.c"

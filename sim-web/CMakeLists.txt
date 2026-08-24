@@ -59,25 +59,168 @@ FetchContent_MakeAvailable(lvgl)
 target_compile_definitions(lvgl PUBLIC SMART_GRIND_WEB_SIM)
 target_include_directories(lvgl PUBLIC "${CMAKE_CURRENT_LIST_DIR}")
 
+# --- Shadow source tree for menu_screen.cpp/.h ---
+# menu_screen.h #includes real ESP32-only headers via relative paths
+# ("../../bluetooth/manager.h", "../../controllers/grind_controller.h") that
+# cannot be intercepted with an extra -I flag (relative quoted includes
+# resolve against the including file's own directory first, and the real
+# files genuinely exist there). Instead, copy the two real, unmodified
+# files into a shadow tree positioned so those same relative paths land on
+# our stand-in headers instead - re-copied on every build (see the
+# add_custom_command DEPENDS below), never manually maintained, so it can
+# never silently drift from the real source. If a future edit to
+# menu_screen.cpp/.h calls something not in the stand-ins, the build fails
+# loudly at that point - see sim-web/README.md "If the menu build breaks".
+set(SHADOW_ROOT "${CMAKE_CURRENT_BINARY_DIR}/shadow-src")
+set(SHADOW_MENU_CPP "${SHADOW_ROOT}/ui/screens/menu_screen.cpp")
+set(SHADOW_MENU_H "${SHADOW_ROOT}/ui/screens/menu_screen.h")
+set(SHADOW_HELPERS_H "${SHADOW_ROOT}/ui/ui_helpers.h")
+set(SHADOW_EVENTBRIDGE_H "${SHADOW_ROOT}/ui/event_bridge_lvgl.h")
+set(SHADOW_OVERLAY_H "${SHADOW_ROOT}/ui/components/blocking_overlay.h")
+
+# config/*.h is NOT mirrored into SHADOW_ROOT (unlike ui_helpers.h/
+# event_bridge_lvgl.h/blocking_overlay.h below). It's fully portable and
+# menu_screen.cpp reaches it two ways in the same translation unit: directly
+# via its own "../../config/constants.h", and transitively through the real,
+# intentionally-unshadowed grinding_screen.h -> grinding_screen_arc.h/
+# grinding_screen_chart.h, each of which has its own real
+# "../../config/constants.h". A shadow copy would be a second, distinctly
+# -pathed file with identical content - #pragma once guards per-file, not
+# per-content, so both copies would get included and every enum/inline
+# function in the config cluster would be reported as redefined. Instead,
+# menu_screen.cpp/.h's own config includes fall through - same fallback
+# mechanism as grinding_screen.h/gbw_icons.h below - to the one real copy.
+
+# menu_screen.h/.cpp's OTHER "../../X" relative includes (bluetooth/manager.h,
+# controllers/grind_controller.h, system/diagnostics_controller.h,
+# system/statistics_manager.h, system/settings_service.h,
+# hardware/hardware_manager.h, network/wifi_manager.h, logging/grind_logging.h)
+# need the exact same first-try treatment as menu_screen.cpp/.h itself: a
+# quoted "../../X" include resolves against the including file's own
+# directory first, unconditionally - an extra -I directory can only be
+# reached once that first try fails, and (verified empirically) the
+# fallback search concatenates the *entire* relative spec, ".." segments
+# included, onto each -I directory - so an -I directory has to sit at
+# exactly the right depth for that concatenation to land on the real
+# target, which "shadow-stubs" (only one level below sim-web/, not two)
+# does not. The reliable fix - matching the pattern this file already uses
+# successfully for ui_helpers.h/event_bridge_lvgl.h/blocking_overlay.h above
+# - is to mirror the hand-written shadow-stubs/ content into these same
+# first-try-resolved paths under SHADOW_ROOT, refreshed on every build
+# alongside the menu_screen.cpp/.h copy. shadow-stubs/ itself remains the
+# single hand-maintained source of truth (git-tracked); this is a read-only
+# build-time copy of it. (hardware/WeightSensor.h is included here too
+# because shadow-stubs/hardware/hardware_manager.h needs its sibling
+# "WeightSensor.h" to resolve the same way once relocated.)
+set(SHADOW_STUBS_DIR "${CMAKE_CURRENT_LIST_DIR}/shadow-stubs")
+set(SHADOW_STUB_MIRROR_FILES
+    bluetooth/manager.h
+    controllers/grind_controller.h
+    system/diagnostics_controller.h
+    system/statistics_manager.h
+    system/settings_service.h
+    hardware/hardware_manager.h
+    hardware/WeightSensor.h
+    network/wifi_manager.h
+    logging/grind_logging.h
+)
+set(SHADOW_STUB_MIRROR_OUTPUTS "")
+set(SHADOW_STUB_MIRROR_DEPENDS "")
+foreach(f ${SHADOW_STUB_MIRROR_FILES})
+    list(APPEND SHADOW_STUB_MIRROR_OUTPUTS "${SHADOW_ROOT}/${f}")
+    list(APPEND SHADOW_STUB_MIRROR_DEPENDS "${SHADOW_STUBS_DIR}/${f}")
+endforeach()
+
+add_custom_command(
+    OUTPUT ${SHADOW_MENU_CPP} ${SHADOW_MENU_H} ${SHADOW_HELPERS_H}
+           ${SHADOW_EVENTBRIDGE_H} ${SHADOW_OVERLAY_H}
+           ${SHADOW_STUB_MIRROR_OUTPUTS}
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+            "${SHADOW_ROOT}/ui/screens" "${SHADOW_ROOT}/ui/components"
+            "${SHADOW_ROOT}/bluetooth" "${SHADOW_ROOT}/controllers" "${SHADOW_ROOT}/system"
+            "${SHADOW_ROOT}/hardware" "${SHADOW_ROOT}/network" "${SHADOW_ROOT}/logging"
+    COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/screens/menu_screen.cpp" "${SHADOW_MENU_CPP}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/screens/menu_screen.h" "${SHADOW_MENU_H}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/ui_helpers.h" "${SHADOW_HELPERS_H}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/event_bridge_lvgl.h" "${SHADOW_EVENTBRIDGE_H}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/src/ui/components/blocking_overlay.h" "${SHADOW_OVERLAY_H}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/bluetooth/manager.h" "${SHADOW_ROOT}/bluetooth/manager.h"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/controllers/grind_controller.h" "${SHADOW_ROOT}/controllers/grind_controller.h"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/system/diagnostics_controller.h" "${SHADOW_ROOT}/system/diagnostics_controller.h"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/system/statistics_manager.h" "${SHADOW_ROOT}/system/statistics_manager.h"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/system/settings_service.h" "${SHADOW_ROOT}/system/settings_service.h"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/hardware/hardware_manager.h" "${SHADOW_ROOT}/hardware/hardware_manager.h"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/hardware/WeightSensor.h" "${SHADOW_ROOT}/hardware/WeightSensor.h"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/network/wifi_manager.h" "${SHADOW_ROOT}/network/wifi_manager.h"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/logging/grind_logging.h" "${SHADOW_ROOT}/logging/grind_logging.h"
+    DEPENDS
+        "${PROJECT_ROOT}/src/ui/screens/menu_screen.cpp"
+        "${PROJECT_ROOT}/src/ui/screens/menu_screen.h"
+        "${PROJECT_ROOT}/src/ui/ui_helpers.h"
+        "${PROJECT_ROOT}/src/ui/event_bridge_lvgl.h"
+        "${PROJECT_ROOT}/src/ui/components/blocking_overlay.h"
+        ${SHADOW_STUB_MIRROR_DEPENDS}
+    COMMENT "Refreshing shadow copy of menu_screen (re-run whenever the real file changes)"
+)
+add_custom_target(shadow_menu_tree DEPENDS ${SHADOW_MENU_CPP} ${SHADOW_MENU_H} ${SHADOW_HELPERS_H} ${SHADOW_EVENTBRIDGE_H} ${SHADOW_OVERLAY_H} ${SHADOW_STUB_MIRROR_OUTPUTS})
+
 add_executable(smart-grind-web-sim
     main.cpp
     "${PROJECT_ROOT}/src/ui/ui_helpers.cpp"
+    "${PROJECT_ROOT}/src/ui/components/blocking_overlay.cpp"
     "${PROJECT_ROOT}/src/ui/screens/ready_screen.cpp"
     "${PROJECT_ROOT}/src/ui/screens/grinding_screen_arc.cpp"
     "${PROJECT_ROOT}/src/ui/screens/grinding_screen_chart.cpp"
+    "${SHADOW_MENU_CPP}"
+    "${CMAKE_CURRENT_LIST_DIR}/shadow-stubs/ui/event_bridge_lvgl.cpp"
     "${PROJECT_ROOT}/src/font/lv_font_montserrat_56.c"
     "${PROJECT_ROOT}/src/font/lv_font_montserrat_60.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_bluetooth.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_chart.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_doc.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_gauge.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_gear.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_info.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_pulse.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_scale.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_sun.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_target.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_tune.c"
+    "${PROJECT_ROOT}/src/ui/icons/gbw_ic_wifi.c"
     # ready_screen.cpp calls format_ready_value(), which lives in
     # grind_mode_traits.cpp -- a transitive dependency, not a "screen" file,
     # but required to link. See platform/Preferences.h for why this compiles
     # without a real ESP32 NVS library.
     "${PROJECT_ROOT}/src/controllers/grind_mode_traits.cpp"
 )
+add_dependencies(smart-grind-web-sim shadow_menu_tree)
 
 target_compile_definitions(smart-grind-web-sim PRIVATE SMART_GRIND_WEB_SIM)
 target_include_directories(smart-grind-web-sim PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/platform"
+    "${CMAKE_CURRENT_LIST_DIR}/shadow-stubs"
+    # shadow-stubs/ui/event_bridge_lvgl.cpp's own `#include "event_bridge_lvgl.h"`
+    # (bare, no relative prefix) isn't next to itself in shadow-stubs/ui/ - the
+    # real header only exists as the Step-1 copy at SHADOW_ROOT/ui/ - so this
+    # narrow entry (not the whole of SHADOW_ROOT - see below) resolves it.
+    "${SHADOW_ROOT}/ui"
+    # menu_screen.cpp's `#include "grinding_screen.h"` (bare) and
+    # `#include "../icons/gbw_icons.h"` (one level up) both intentionally fall
+    # through to the real, unshadowed src/ui/screens/ tree (see Step 11's
+    # resolution-order note) - this entry is what makes that fallback land.
+    "${PROJECT_ROOT}/src/ui/screens"
+    # The shadow copy of ui_helpers.h (SHADOW_ROOT/ui/ui_helpers.h, one level
+    # below SHADOW_ROOT, mirroring its real position one level below
+    # src/ui/) has its own "../config/constants.h" - this is the matching
+    # one-level-below-src fallback entry for that, landing on the one real
+    # copy (same reasoning as the config/* note above: no separate shadow
+    # copy of config exists to redirect to).
+    "${PROJECT_ROOT}/src/ui"
+    # main.cpp's own top-level #include "config/constants.h" doesn't resolve
+    # next to main.cpp (sim-web/), so it falls through this search list -
+    # it needs to land here, on the one real copy.
     "${PROJECT_ROOT}/src"
+    "${SHADOW_ROOT}"
     "${PROJECT_ROOT}/include"
     "${lvgl_SOURCE_DIR}/src"
 )

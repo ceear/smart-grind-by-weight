@@ -25,3 +25,23 @@ struct WebSimSerial {
 };
 
 inline WebSimSerial Serial;
+
+#include <string>
+using String = std::string; // .length()/.c_str() - covers every use in menu_screen.cpp
+
+// Stand-in for Arduino's Preferences (ESP32 NVS). Never persists anything;
+// every getter returns its default parameter unchanged, matching how an
+// unconfigured/first-boot NVS namespace would behave.
+class Preferences {
+public:
+    bool begin(const char*, bool = false) { return true; }
+    void end() {}
+    float getFloat(const char*, float def = 0.0f) { return def; }
+    bool getBool(const char*, bool def = false) { return def; }
+    int getInt(const char*, int def = 0) { return def; }
+    String getString(const char*, const char* def = "") { return String(def); }
+    size_t putFloat(const char*, float) { return 0; }
+    size_t putBool(const char*, bool) { return 0; }
+    size_t putInt(const char*, int) { return 0; }
+    size_t putString(const char*, const char*) { return 0; }
+};

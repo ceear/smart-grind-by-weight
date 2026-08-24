@@ -5,6 +5,9 @@ the actual production `src/ui/screens/*.cpp` files, unmodified, compiled to
 WebAssembly — in any modern browser. No Windows, no Visual Studio, no ESP32
 board required.
 
+`sim-web/spike/` is the Task 1 feasibility probe, kept for reference only -
+build this parent directory (`sim-web/`), not `sim-web/spike/`.
+
 ## Scope
 
 This is **not** a full-device simulator, but it covers more than the fork's
@@ -63,6 +66,9 @@ Open http://localhost:8080/smart-grind-web-sim.html
 
 - Click the round button: start a grind (Ready screen) / stop a grind (while grinding).
 - Click "VIEW" (top right): switch between the Arc and Chart grinding layouts.
+- Swipe/drag left on the Ready screen (click-drag with a mouse) to reach
+  the 4th tab, "MENU" - this opens the real Settings/Menu screens (see
+  Scope above: visual-only, no working interactions).
 
 ## If the menu build breaks after editing menu_screen.cpp
 
@@ -91,9 +97,11 @@ undefined reference to `StatisticsManager::get_grinds_today() const'
 ### Diagnosis
 
 The error names the exact class and method. That class is one of the
-hand-written stand-ins in `sim-web/shadow-stubs/` (see the plan's "Menu
-stub surface" table for which real header each one replaces, and why).
-The stand-in doesn't have the method your change added.
+hand-written stand-ins in `sim-web/shadow-stubs/` - each file's own header
+comment names the real header it replaces and why (see also
+`docs/superpowers/plans/2026-08-23-browser-lvgl-simulator.md`'s "Menu
+stub surface" table for the full original audit). The stand-in doesn't have the
+method your change added.
 
 ### Fix
 
@@ -171,8 +179,14 @@ its own `"../../X"` relative includes.)
 
 ### If you'd rather not maintain the stand-in
 
-Delete the affected `create_*_page()` call from `sim-web/main.cpp`'s
-Task 6 setup (Step 1) and hide that one page - the rest of the menu keeps
-working. This is a legitimate way to shed scope for one page without
-blocking on a stand-in you don't want to write, and is more honest than
-leaving the simulator broken.
+`MenuScreen::create()` builds every page unconditionally inside the real,
+unmodified `menu_screen.cpp` - there's no per-page toggle on the harness
+side to delete, so you can't drop a single page without editing that real
+file, which this whole design exists to avoid. Two honest options instead:
+
+1. Write the missing stand-in method anyway, with any fixed return value
+   (see "Fix" above) - usually a few minutes of work, and the default
+   choice.
+2. Leave it unwritten and accept that one page renders with default/blank
+   values until you get to it - the rest of the menu keeps working either
+   way, since each page's `update_*`/`refresh_*` call is independent.

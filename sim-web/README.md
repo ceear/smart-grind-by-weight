@@ -23,17 +23,25 @@ Windows-only `sim/` does. Two tiers of coverage, on purpose:
   (see "If the menu build breaks" below) and populated once with static
   demo data. You can see every page, its real layout, and its real LVGL
   animations exactly as they render on-device. Moving *through* the menu is
-  real — drilling into a page and the back-chevron are LVGL's own `lv_menu`
-  navigation — but **nothing you change in it has any effect**: toggles,
-  sliders, radio buttons and actions like Calibrate or Motor Test are not
-  wired to a control path, so they animate and then do nothing. This exists
-  to answer "what does the menu look like and how does it move," not "does
-  the menu work."
+  real — drilling into a page, the back-chevron, and the confirmation
+  dialogs behind Motor Test, Tune Pulses, Factory Reset and Purge Logs are
+  all the genuine screens with the device's own wording — but **nothing you
+  change has any effect**: toggles, sliders and radio buttons animate and
+  then do nothing, because no control path sits behind them.
 
-Calibration, Autotune, the Confirm/Edit dialogs, OTA, and the
+  Where a menu entry would start something physical (calibration, the motor,
+  wiping flash), the simulator follows it as far as it is still pure UI and
+  then says outright that this is the boundary, in a clearly-marked
+  SIMULATOR notice. That notice is the one piece of deliberately non-device
+  UI in the whole harness — it exists so a dead end reads as "left out on
+  purpose" rather than "broken".
+
+The Calibration and Autotune screens, the Edit dialog, OTA, and the
 PurgeConfirm popup are not included — they're reached through a navigation
 layer this simulator doesn't build, and `menu_screen.cpp` never references
-any of them directly (confirmed by grep, not assumed).
+any of them directly (confirmed by grep, not assumed). `ConfirmScreen` *is*
+included: it is pure LVGL with no hardware coupling, and it carries the
+safety wording that makes the menu's destructive actions understandable.
 
 ## Setup (one-time)
 

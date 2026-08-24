@@ -3,16 +3,18 @@
 // class shape; only the .cpp is replaced, because the real one #includes
 // ui_manager.h, which pulls in every screen and controller in the project.
 //
-// handle_event()/register_handler() below are the real .cpp's implementation
-// verbatim, minus its LOG_BLE warning for unhandled types: the dispatch table
-// is just a std::array of std::function indexed by EventType, with no
-// UIManager involvement at all. Keeping it real means the simulator can use
-// the genuine event path where it needs to - main.cpp registers MENU_BACK so
-// the menu's own back-chevron leaves the menu, exactly as menu_controller.cpp
-// does on the device - instead of bolting a sim-only button onto the UI.
+// All three members below are the real .cpp's implementation, minus its
+// LOG_BLE lines: none of them actually uses UIManager. dispatch_event() only
+// null-*checks* the pointer as an "is the UI up yet" guard before reading the
+// event type out of the widget's user_data, and handle_event()/
+// register_handler() are a plain std::array of std::function indexed by
+// EventType. Dropping that one guard is what lets the simulator use the
+// genuine event path throughout: menu rows wired with dispatch_event reach
+// the handlers main.cpp registers, exactly as menu_controller.cpp's do on the
+// device, instead of the UI being decorated with sim-only buttons.
 //
-// dispatch_event() stays a no-op: it is the only member that genuinely needs
-// UIManager, and nothing this simulator compiles routes through it.
+// Events with no registered handler fall through silently here, which is the
+// normal case for every control this simulator deliberately leaves inert.
 #include "event_bridge_lvgl.h"
 
 class UIManager; // never defined, never instantiated - ui_manager stays null
@@ -20,8 +22,13 @@ UIManager* EventBridgeLVGL::ui_manager = nullptr;
 std::array<EventBridgeLVGL::EventHandler, static_cast<size_t>(EventBridgeLVGL::EventType::COUNT)>
     EventBridgeLVGL::custom_handlers{};
 
-void EventBridgeLVGL::dispatch_event(lv_event_t*) {
-    // Real code checks `if (!ui_manager) return;` first - always true here.
+void EventBridgeLVGL::dispatch_event(lv_event_t* e) {
+    EventType event_type = static_cast<EventType>(reinterpret_cast<intptr_t>(lv_event_get_user_data(e)));
+    handle_event(event_type, e);
+}
+
+void EventBridgeLVGL::profile_long_press_handler(lv_event_t* e) {
+    handle_event(EventType::PROFILE_LONG_PRESS, e);
 }
 
 void EventBridgeLVGL::handle_event(EventBridgeLVGL::EventType event_type, lv_event_t* e) {

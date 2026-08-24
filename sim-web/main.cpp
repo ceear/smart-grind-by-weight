@@ -5,6 +5,7 @@
 #include "ui/screens/ready_screen.h"
 #include "ui/screens/grinding_screen_arc.h"
 #include "ui/screens/grinding_screen_chart.h"
+#include "ui/screens/confirm_screen.h"
 // "screens/menu_screen.h" (not "ui/screens/menu_screen.h") matches the same
 // include-spec production code uses (see src/ui/ui_manager.h) and, given
 // this target's -I search order, is what lands on the shadow copy of
@@ -38,6 +39,10 @@ ReadyScreen ready_screen;
 GrindingScreenArc arc_screen;
 GrindingScreenChart chart_screen;
 MenuScreen menu_screen;
+ConfirmScreen confirm_screen;
+lv_obj_t* sim_notice = nullptr;
+lv_obj_t* sim_notice_text = nullptr;
+const char* pending_notice = nullptr;
 BluetoothManager stub_bluetooth;
 GrindController stub_grind_controller;
 DiagnosticsController stub_diagnostics;
@@ -175,6 +180,49 @@ void set_menu_visible(bool on) {
     }
 }
 
+// The menu's hardware actions (Calibrate, Tune Pulses, Motor Test, Factory
+// Reset, Purge Logs) all end somewhere this simulator cannot follow: they move
+// the grinder motor or read the load cell. Rather than let them do nothing at
+// all - which reads as a broken simulator - each one is followed to the last
+// point that is still pure UI, and the boundary is then stated outright.
+//
+// This notice is the one piece of deliberately sim-only UI in the whole
+// harness, so it is styled to be unmistakably not part of the device: an
+// accent-bordered card with a "SIMULATOR" heading.
+void show_sim_notice(const char* message) {
+    menu_screen.hide();
+    confirm_screen.hide();
+    lv_label_set_text(sim_notice_text, message);
+    lv_obj_clear_flag(sim_notice, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(sim_notice);
+}
+
+void sim_notice_ok_event(lv_event_t*) {
+    lv_obj_add_flag(sim_notice, LV_OBJ_FLAG_HIDDEN);
+    menu_screen.show();
+}
+
+// Shows the real ConfirmScreen with the device's own copy, taken verbatim from
+// the matching MenuUIController::handle_* call. Cancel behaves exactly as on
+// the device (back to the menu); confirming is where the simulator stops and
+// says so.
+void show_device_confirm(const char* title, const char* message, const char* confirm_text,
+                         uint32_t confirm_color, const char* notice) {
+    pending_notice = notice;
+    menu_screen.hide();
+    confirm_screen.show(title, message, confirm_text, lv_color_hex(confirm_color));
+}
+
+void confirm_ok_event(lv_event_t*) {
+    confirm_screen.hide();
+    show_sim_notice(pending_notice);
+}
+
+void confirm_cancel_event(lv_event_t*) {
+    confirm_screen.hide();
+    menu_screen.show();
+}
+
 // Reaching the 4th tab does NOT open the menu - on the device it shows
 // ReadyScreen's own "MAIN MENU" page and turns the round button into a gear;
 // only pressing that gear switches to UIState::MENU. Mirrored here so the
@@ -204,6 +252,42 @@ void create_grinder_controls() {
     // grinding screen's own root object, not a separate button.
     lv_obj_add_event_cb(arc_screen.get_screen(), layout_toggle_event, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_event_cb(chart_screen.get_screen(), layout_toggle_event, LV_EVENT_CLICKED, nullptr);
+}
+
+void create_sim_notice() {
+    sim_notice = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(sim_notice, LV_PCT(88), LV_SIZE_CONTENT);
+    lv_obj_center(sim_notice);
+    lv_obj_set_style_bg_color(sim_notice, lv_color_hex(THEME_COLOR_BACKGROUND), 0);
+    lv_obj_set_style_bg_opa(sim_notice, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(sim_notice, lv_color_hex(THEME_COLOR_ACCENT), 0);
+    lv_obj_set_style_border_width(sim_notice, 2, 0);
+    lv_obj_set_style_radius(sim_notice, 8, 0);
+    lv_obj_set_style_pad_all(sim_notice, 14, 0);
+    lv_obj_set_layout(sim_notice, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(sim_notice, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(sim_notice, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(sim_notice, 10, 0);
+    lv_obj_clear_flag(sim_notice, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* heading = lv_label_create(sim_notice);
+    lv_label_set_text(heading, "SIMULATOR");
+    lv_obj_set_style_text_color(heading, lv_color_hex(THEME_COLOR_ACCENT), 0);
+
+    sim_notice_text = lv_label_create(sim_notice);
+    lv_obj_set_width(sim_notice_text, LV_PCT(100));
+    lv_label_set_long_mode(sim_notice_text, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(sim_notice_text, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(sim_notice_text, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
+
+    lv_obj_t* ok = lv_button_create(sim_notice);
+    lv_obj_set_style_bg_color(ok, lv_color_hex(THEME_COLOR_ACCENT), 0);
+    lv_obj_add_event_cb(ok, sim_notice_ok_event, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* ok_label = lv_label_create(ok);
+    lv_label_set_text(ok_label, "BACK TO MENU");
+    lv_obj_center(ok_label);
+
+    lv_obj_add_flag(sim_notice, LV_OBJ_FLAG_HIDDEN);
 }
 
 void update_mock_grind() {
@@ -317,12 +401,79 @@ int main() {
     menu_screen.update_logging_toggle();
     menu_screen.hide();
 
-    // The menu's root back-chevron dispatches MENU_BACK through the real event
-    // bridge (menu_screen.cpp's back_event_handler). Registering it here is
-    // exactly what menu_controller.cpp does on the device, so leaving the menu
-    // uses the genuine control rather than a bolted-on simulator button.
-    EventBridgeLVGL::register_handler(EventBridgeLVGL::EventType::MENU_BACK,
-                                      [](lv_event_t*) { set_menu_visible(false); });
+    confirm_screen.create();
+    confirm_screen.hide();
+    lv_obj_add_event_cb(confirm_screen.get_confirm_button(), confirm_ok_event, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(confirm_screen.get_cancel_button(), confirm_cancel_event, LV_EVENT_CLICKED, nullptr);
+    create_sim_notice();
+
+    // Registered exactly as menu_controller.cpp registers its own, so the
+    // menu's real rows and buttons drive these. Dialog titles, wording, button
+    // captions and colours below are copied verbatim from the matching
+    // MenuUIController::handle_* call - what you read here is what the device
+    // shows.
+    using ET = EventBridgeLVGL::EventType;
+
+    // The menu's root back-chevron. This one is fully real: it leaves the menu
+    // just as handle_back() does on the device.
+    EventBridgeLVGL::register_handler(ET::MENU_BACK, [](lv_event_t*) { set_menu_visible(false); });
+
+    // handle_calibrate() switches straight to UIState::CALIBRATION - no dialog
+    // on the device either, so there is nothing real to show first here.
+    EventBridgeLVGL::register_handler(ET::MENU_CALIBRATE, [](lv_event_t*) {
+        show_sim_notice("Calibration is not part of this simulator.\n\n"
+                        "On the device it opens its own screen and walks you "
+                        "through placing a known weight on the load cell.");
+    });
+
+    EventBridgeLVGL::register_handler(ET::MENU_AUTOTUNE, [](lv_event_t*) {
+        show_device_confirm("Auto-Tune Setup",
+                            "Before starting:\n\n"
+                            "- Beans loaded\n"
+                            "- Cup on scale\n\n"
+                            "Process takes ~1 min.",
+                            "START", THEME_COLOR_ACCENT,
+                            "Auto-Tune is not part of this simulator.\n\n"
+                            "It repeatedly runs the grinder motor and measures "
+                            "the real output to calibrate pulse timing.");
+    });
+
+    EventBridgeLVGL::register_handler(ET::MENU_MOTOR_TEST, [](lv_event_t*) {
+        show_device_confirm("MOTOR TEST",
+                            "Motor will be engaged for 1 second."
+                            "\n\n"
+                            "Make sure grinder is safe to run.",
+                            "RUN", THEME_COLOR_SUCCESS,
+                            "The motor test is not part of this simulator.\n\n"
+                            "It drives the real grinder motor.");
+    });
+
+    EventBridgeLVGL::register_handler(ET::MENU_RESET, [](lv_event_t*) {
+        show_device_confirm("FACTORY RESET",
+                            "This will reset all settings to factory defaults:\n\n"
+                            "\xE2\x80\xA2 Profile weights\n"
+                            "\xE2\x80\xA2 Calibration data\n"
+                            "\xE2\x80\xA2 Grind history\n"
+                            "\xE2\x80\xA2 Lifetime statistics\n\n"
+                            "This action cannot be undone.",
+                            "RESET", THEME_COLOR_ERROR,
+                            "Factory reset is not part of this simulator.\n\n"
+                            "There is no NVS storage or grind history behind "
+                            "these pages - every value you see is static demo "
+                            "data.");
+    });
+
+    EventBridgeLVGL::register_handler(ET::MENU_PURGE, [](lv_event_t*) {
+        show_device_confirm("PURGE LOGS",
+                            "This will remove all saved grind log files from flash.\n"
+                            "Lifetime statistics will be preserved."
+                            "\n\n"
+                            "This action cannot be undone.",
+                            "PURGE LOGS", THEME_COLOR_ERROR,
+                            "Purging logs is not part of this simulator.\n\n"
+                            "There is no flash storage behind these pages - the "
+                            "session and event counts are static demo data.");
+    });
 
     // Controls first: ready_tab_changed() -> update_ready_button_icon()
     // touches grind_button, so it must exist before the handler that can

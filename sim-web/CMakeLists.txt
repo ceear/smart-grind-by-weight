@@ -171,6 +171,11 @@ add_executable(smart-grind-web-sim
     "${PROJECT_ROOT}/src/ui/screens/ready_screen.cpp"
     "${PROJECT_ROOT}/src/ui/screens/grinding_screen_arc.cpp"
     "${PROJECT_ROOT}/src/ui/screens/grinding_screen_chart.cpp"
+    # Real, unmodified, and as portable as the screens above (its only includes
+    # are lvgl, config/constants.h, Arduino.h and ui_helpers.h - no stubs
+    # needed). Shows the genuine confirmation dialogs behind the menu's
+    # hardware actions instead of leaving them silently dead.
+    "${PROJECT_ROOT}/src/ui/screens/confirm_screen.cpp"
     "${SHADOW_MENU_CPP}"
     "${CMAKE_CURRENT_LIST_DIR}/shadow-stubs/ui/event_bridge_lvgl.cpp"
     "${PROJECT_ROOT}/src/font/lv_font_montserrat_56.c"

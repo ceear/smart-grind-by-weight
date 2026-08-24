@@ -63,3 +63,101 @@ Open http://localhost:8080/smart-grind-web-sim.html
 
 - Click the round button: start a grind (Ready screen) / stop a grind (while grinding).
 - Click "VIEW" (top right): switch between the Arc and Chart grinding layouts.
+
+## If the menu build breaks after editing menu_screen.cpp
+
+The Settings/Menu screen is compiled from the **real, unmodified**
+`src/ui/screens/menu_screen.cpp`/`.h` - copied fresh into `sim-web/build/shadow-src/`
+on every build (see `sim-web/CMakeLists.txt`, `shadow_menu_tree`). It never
+silently goes stale. What it *can* do is fail to **compile**, if
+`menu_screen.cpp`/`.h` starts calling a method this simulator doesn't know
+about yet - one you just added, or one that was already there but this
+simulator's stub layer never needed until now.
+
+### Symptom
+
+`cmake --build build` fails with something like:
+
+```
+error: 'class BluetoothManager' has no member named 'get_signal_strength'
+```
+
+or
+
+```
+undefined reference to `StatisticsManager::get_grinds_today() const'
+```
+
+### Diagnosis
+
+The error names the exact class and method. That class is one of the
+hand-written stand-ins in `sim-web/shadow-stubs/` (see the plan's "Menu
+stub surface" table for which real header each one replaces, and why).
+The stand-in doesn't have the method your change added.
+
+### Fix
+
+1. Open the matching file in `sim-web/shadow-stubs/` (e.g.
+   `sim-web/shadow-stubs/bluetooth/manager.h` for a `BluetoothManager`
+   error).
+2. Add the missing method with a plausible static return value, in the
+   same one-line style as its neighbors:
+   ```cpp
+   float get_signal_strength() const { return -55.0f; }
+   ```
+3. Rebuild: `cmake --build build`.
+
+If the new method's return type is itself a project type this simulator
+doesn't have a stand-in for yet, add a minimal stand-in for that type too,
+in the matching `sim-web/shadow-stubs/<subsystem>/` location - copy the
+pattern of the existing stand-ins (a small class with only the methods
+actually called, each returning a fixed value; no logic).
+
+### If a *new* real subsystem header gets `#include`d by menu_screen.h
+
+If `menu_screen.h`/`.cpp` starts `#include`ing a project header this
+simulator hasn't seen before (not just a new method on an existing one),
+the build error will instead be a "file not found" for that header, or
+errors from inside a real ESP32 header (`<WiFi.h>`, `<BLEDevice.h>`, etc.)
+that got pulled in unshadowed.
+
+This needs **two** additions, not one - a same-named file under
+`sim-web/shadow-stubs/` alone is **not** enough, because of exactly the
+quirk that motivated the shadow-tree design in the first place: a quoted
+`"../../X"` include (which is how `menu_screen.h`/`.cpp` reaches every
+sibling subsystem header) resolves against its *own* directory first,
+and the `-I` fallback search that follows concatenates the *entire*
+relative spec onto each `-I` directory rather than matching by basename -
+so a one-level `shadow-stubs/` directory can never satisfy a two-level
+`"../../X"` include no matter what's inside it (verified empirically
+during Task 5). The reliable fix mirrors the hand-written stub into the
+generated shadow tree itself, at the exact depth where `menu_screen.h`'s
+own first-try resolution finds it directly - the same mechanism already
+used for every other stand-in it reaches this way.
+
+1. Add the new stand-in header at `sim-web/shadow-stubs/<subsystem>/<file>.h`
+   (copy the pattern of the existing stand-ins - a small class with only
+   the methods actually called, each returning a fixed value, no logic).
+2. In `sim-web/CMakeLists.txt`, add `<subsystem>/<file>.h` to the
+   `SHADOW_STUB_MIRROR_FILES` list, and add `"${SHADOW_ROOT}/<subsystem>"`
+   to the `make_directory` command's argument list if `<subsystem>` is a
+   directory not already listed there.
+3. Rebuild: `cmake --build build`. The new file is now copied into the
+   shadow tree on every build alongside `menu_screen.cpp`/`.h`, so it
+   never manually drifts either.
+
+(A stand-in reached only from `sim-web/main.cpp` or another harness file -
+not from inside `menu_screen.h`/`.cpp` itself - doesn't need this second
+step: `main.cpp` isn't inside the shadow tree, so its own bare
+`#include "<subsystem>/<file>.h"` already falls through cleanly to the
+plain `shadow-stubs` entry in `target_include_directories`. The two-step
+mirroring is specifically for headers `menu_screen.h`/`.cpp` reaches via
+its own `"../../X"` relative includes.)
+
+### If you'd rather not maintain the stand-in
+
+Delete the affected `create_*_page()` call from `sim-web/main.cpp`'s
+Task 6 setup (Step 1) and hide that one page - the rest of the menu keeps
+working. This is a legitimate way to shed scope for one page without
+blocking on a stand-in you don't want to write, and is more honest than
+leaving the simulator broken.

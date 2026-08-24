@@ -5,6 +5,20 @@
 #include "ui/screens/ready_screen.h"
 #include "ui/screens/grinding_screen_arc.h"
 #include "ui/screens/grinding_screen_chart.h"
+// "screens/menu_screen.h" (not "ui/screens/menu_screen.h") matches the same
+// include-spec production code uses (see src/ui/ui_manager.h) and, given
+// this target's -I search order, is what lands on the shadow copy of
+// menu_screen.h (whose sibling "../../bluetooth/manager.h" etc. resolve to
+// the stand-in headers) instead of the real, unshadowed src/ui/screens/
+// header (whose sibling includes pull in the real ESP32-only headers).
+#include "screens/menu_screen.h"
+// menu_screen.h only forward-declares WeightSensor (it needs it solely for
+// pointer parameter types); main.cpp needs the full stub definition below to
+// instantiate one. Resolves via the sim-web/shadow-stubs/ CMakeLists.txt -I
+// entry, landing on the browser-safe stand-in rather than the real,
+// ESP32-only HX711-backed src/hardware/WeightSensor.h.
+#include "hardware/WeightSensor.h"
+#include "ui/components/blocking_overlay.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +33,11 @@ constexpr float kTargetWeight = USER_SINGLE_ESPRESSO_WEIGHT_G;
 ReadyScreen ready_screen;
 GrindingScreenArc arc_screen;
 GrindingScreenChart chart_screen;
+MenuScreen menu_screen;
+BluetoothManager stub_bluetooth;
+GrindController stub_grind_controller;
+DiagnosticsController stub_diagnostics;
+WeightSensor stub_weight_sensor;
 lv_obj_t* grind_button = nullptr;
 lv_obj_t* grind_icon = nullptr;
 bool chart_layout = false;
@@ -98,6 +117,18 @@ void toggle_layout_event(lv_event_t*) {
     if (!ready_screen.is_visible()) show_active_grind_screen();
 }
 
+// ReadyScreen doesn't have a dedicated "open menu" transition in production -
+// the menu tab IS one of its 4 swipeable tabs (index 3). Detect the tab
+// change and toggle the (real, unmodified) MenuScreen accordingly.
+void ready_tab_changed(lv_event_t*) {
+    bool on_menu = lv_tabview_get_tab_act(ready_screen.get_tabview()) == 3;
+    if (on_menu) {
+        menu_screen.show();
+    } else {
+        menu_screen.hide();
+    }
+}
+
 void create_grinder_controls() {
     grind_button = lv_button_create(lv_screen_active());
     lv_obj_set_size(grind_button, 100, 100);
@@ -160,6 +191,20 @@ void update_mock_grind() {
 
 void frame() {
     update_mock_grind();
+    // update_diagnostics() throttles its Std Dev (g)/(ADC)/Noise level fields
+    // internally to once per real second (a `static` last-update timestamp
+    // inside menu_screen.cpp, compared against millis()) - that's the real
+    // function's own designed usage pattern: cheap to call every frame,
+    // self-throttled to do the actual work ~1x/sec. A single call at startup
+    // (main()'s one-shot population) always lands inside that first second,
+    // so those 3 fields never get set - only Status/Cal factor/Motor Latency
+    // (not time-gated) show up. Calling it here every frame reaches the
+    // gate for real once ~1s of wall-clock time has passed while the menu is
+    // visible, matching how the real device's menu_controller.cpp drives it.
+    // (update_diagnostics() itself no-ops instantly unless the menu is
+    // visible, so this is cheap while the user is on the Ready/Grinding
+    // screens too.)
+    menu_screen.update_diagnostics(&stub_weight_sensor);
     lv_timer_handler();
 }
 
@@ -180,9 +225,51 @@ int main() {
     lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(THEME_COLOR_BACKGROUND), 0);
     lv_obj_set_style_bg_opa(lv_screen_active(), LV_OPA_COVER, 0);
 
+    // On the real device, UIManager::init() calls this once before creating
+    // any screen (see src/ui/ui_manager.cpp). menu_screen.cpp's own page-change
+    // handler calls refresh_statistics() (default show_overlay=true) every
+    // time the Data or Stats page is opened, which reaches into this overlay
+    // singleton - without init() here, its `label`/`overlay` members are still
+    // null and LVGL's null-object assert fires, hanging the app the first time
+    // either of those 2 of the 9 pages is visited. Not mentioned in the task
+    // brief's Step 1, but required for the harness not to crash.
+    BlockingOperationOverlay::getInstance().init();
+
     ready_screen.create();
     arc_screen.create();
     chart_screen.create();
+
+    // hardware_manager is passed as nullptr deliberately: it's dereferenced
+    // only by update_grind_mode_toggles() (hardware_manager->get_preferences()),
+    // so that one call is skipped below rather than passing a fake non-null
+    // pointer into a real dereference. Its 2 toggles just keep their
+    // construction-time default off-state; every other page-populating
+    // update_*/refresh_* call still runs so no page is left blank.
+    menu_screen.create(&stub_bluetooth, &stub_grind_controller, /*grinding_screen=*/nullptr, /*hw_mgr=*/nullptr, &stub_diagnostics);
+    // menu_screen.cpp guards update_info()/update_diagnostics()/refresh_statistics()
+    // with `if (!visible) return;`, and MenuScreen::create() leaves `visible`
+    // false. Calling them before show() (as a naive Step-1 transcription would)
+    // is a silent no-op that leaves Info/Diagnostics permanently blank - so
+    // show() runs first here to flip `visible` true (it's also, redundantly
+    // but harmlessly, where the real show()->update_ble_status()/
+    // update_brightness_sliders()/update_bluetooth_startup_toggle()/
+    // update_logging_toggle()/update_grind_mode_toggles()/update_wifi_status()
+    // chain runs). hide() right after keeps this invisible at startup like the
+    // brief intends - nothing has been rendered yet, since the SDL/emscripten
+    // main loop hasn't started.
+    menu_screen.show();
+    menu_screen.update_info(&stub_weight_sensor, /*uptime_ms=*/259200000UL, /*free_heap=*/168 * 1024);
+    menu_screen.update_diagnostics(&stub_weight_sensor);
+    menu_screen.update_ble_status();
+    menu_screen.refresh_statistics(/*show_overlay=*/false);
+    menu_screen.update_wifi_status();
+    menu_screen.update_brightness_sliders();
+    menu_screen.update_bluetooth_startup_toggle();
+    menu_screen.update_logging_toggle();
+    menu_screen.hide();
+
+    lv_obj_add_event_cb(ready_screen.get_tabview(), ready_tab_changed, LV_EVENT_VALUE_CHANGED, nullptr);
+
     create_grinder_controls();
     show_ready();
 

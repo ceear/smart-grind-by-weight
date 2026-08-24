@@ -141,8 +141,23 @@ used for every other stand-in it reaches this way.
 2. In `sim-web/CMakeLists.txt`, add `<subsystem>/<file>.h` to the
    `SHADOW_STUB_MIRROR_FILES` list, and add `"${SHADOW_ROOT}/<subsystem>"`
    to the `make_directory` command's argument list if `<subsystem>` is a
-   directory not already listed there.
-3. Rebuild: `cmake --build build`. The new file is now copied into the
+   directory not already listed there. **This list only controls what the
+   custom command declares as its `OUTPUT`/`DEPENDS` - it does not, by
+   itself, copy anything.**
+3. In that same `add_custom_command` block, add one more line next to the
+   other `COMMAND ${CMAKE_COMMAND} -E copy ...` lines:
+   ```cmake
+   COMMAND ${CMAKE_COMMAND} -E copy "${SHADOW_STUBS_DIR}/<subsystem>/<file>.h" "${SHADOW_ROOT}/<subsystem>/<file>.h"
+   ```
+   The nine existing entries are hand-written, one `COMMAND` line per file
+   - not generated from the `SHADOW_STUB_MIRROR_FILES` list by a loop.
+   Skipping this step is the single most likely way to get this wrong:
+   step 2 alone still "compiles" as valid CMake and the build will even
+   run, but the new header is never physically copied, so `menu_screen.h`
+   still can't find it at its first-try resolved path - the build fails
+   at the same "file not found" error you started from, even though the
+   list edit looked like enough.
+4. Rebuild: `cmake --build build`. The new file is now copied into the
    shadow tree on every build alongside `menu_screen.cpp`/`.h`, so it
    never manually drifts either.
 

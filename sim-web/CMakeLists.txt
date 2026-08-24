@@ -198,6 +198,18 @@ add_dependencies(smart-grind-web-sim shadow_menu_tree)
 target_compile_definitions(smart-grind-web-sim PRIVATE SMART_GRIND_WEB_SIM)
 target_include_directories(smart-grind-web-sim PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/platform"
+    # NOTE: this entry was reassessed as dead after Task 5 (which never wrote
+    # a bare `#include "hardware/WeightSensor.h"` etc. from outside the
+    # shadow tree) and briefly removed while implementing Task 6 - but Task 6
+    # adds exactly that from main.cpp (`WeightSensor stub_weight_sensor;`
+    # needs the full type, not menu_screen.h's forward declaration of it).
+    # Without this entry, that spec's -I search hits
+    # "${PROJECT_ROOT}/src/hardware/WeightSensor.h" (the real HX711-backed
+    # driver, ESP32-only) before it would ever reach the mirrored
+    # "${SHADOW_ROOT}/hardware/WeightSensor.h" below, because this entry sits
+    # before "${PROJECT_ROOT}/src" in the search order and that one doesn't.
+    # Confirmed empirically: removing it breaks main.cpp's build once Task 6's
+    # WeightSensor global is added. Restored - this is live, not dead.
     "${CMAKE_CURRENT_LIST_DIR}/shadow-stubs"
     # shadow-stubs/ui/event_bridge_lvgl.cpp's own `#include "event_bridge_lvgl.h"`
     # (bare, no relative prefix) isn't next to itself in shadow-stubs/ui/ - the

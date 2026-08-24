@@ -69,6 +69,11 @@ Open http://localhost:8080/smart-grind-web-sim.html
 - Swipe/drag left on the Ready screen (click-drag with a mouse) to reach
   the 4th tab, "MENU" - this opens the real Settings/Menu screens (see
   Scope above: visual-only, no working interactions).
+- Click "EXIT" (bottom right, visible only inside the menu): leave the menu
+  and return to the Ready screen. This is a sim-only control: MenuScreen
+  covers the whole screen and consumes drags as its own list navigation, so
+  there is no swipe back out, and the menu's own back-chevron leaves via the
+  event bridge this simulator stubs to a no-op.
 
 ## If the menu build breaks after editing menu_screen.cpp
 

@@ -40,6 +40,8 @@ DiagnosticsController stub_diagnostics;
 WeightSensor stub_weight_sensor;
 lv_obj_t* grind_button = nullptr;
 lv_obj_t* grind_icon = nullptr;
+lv_obj_t* layout_button = nullptr;
+lv_obj_t* menu_exit_button = nullptr;
 bool chart_layout = false;
 bool grinding = false;
 bool settling = false;
@@ -117,16 +119,48 @@ void toggle_layout_event(lv_event_t*) {
     if (!ready_screen.is_visible()) show_active_grind_screen();
 }
 
-// ReadyScreen doesn't have a dedicated "open menu" transition in production -
-// the menu tab IS one of its 4 swipeable tabs (index 3). Detect the tab
-// change and toggle the (real, unmodified) MenuScreen accordingly.
-void ready_tab_changed(lv_event_t*) {
-    bool on_menu = lv_tabview_get_tab_act(ready_screen.get_tabview()) == 3;
-    if (on_menu) {
+// MenuScreen's own root object is transparent (LV_OPA_TRANSP) by design: on
+// the real device UIManager::switch_to_state() hides ReadyScreen before
+// showing it, so there is never anything behind it to see through to. This
+// harness has to do that same hiding explicitly, or ReadyScreen's menu-tab
+// placeholder ("MAIN/MENU") bleeds through the menu, and the sim-only
+// Play/VIEW buttons (drawn straight onto lv_screen_active(), always on top)
+// float over it.
+//
+// Hiding ReadyScreen also means its tabview can no longer receive the swipe
+// that would take you back out - MenuScreen covers the full screen and
+// consumes drags as its own list navigation, so a right-swipe inside the
+// menu opens a submenu instead of leaving. Hence the sim-only EXIT button:
+// on the real device the menu's own back-chevron leaves via the event
+// bridge, which this simulator deliberately stubs out to a no-op.
+void set_menu_visible(bool on) {
+    if (on) {
+        ready_screen.hide();
         menu_screen.show();
+        lv_obj_add_flag(grind_button, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(layout_button, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(menu_exit_button, LV_OBJ_FLAG_HIDDEN);
     } else {
         menu_screen.hide();
+        lv_obj_add_flag(menu_exit_button, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(grind_button, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(layout_button, LV_OBJ_FLAG_HIDDEN);
+        ready_screen.show();
     }
+}
+
+// ReadyScreen doesn't have a dedicated "open menu" transition in production -
+// the menu tab IS one of its 4 swipeable tabs (index 3).
+void ready_tab_changed(lv_event_t*) {
+    set_menu_visible(lv_tabview_get_tab_act(ready_screen.get_tabview()) == 3);
+}
+
+void menu_exit_event(lv_event_t*) {
+    set_menu_visible(false);
+    // Land on Custom (tab 2), the tab you swipe left from to reach the menu -
+    // leaving the tabview parked on 3 would re-open the menu on the next swipe
+    // in either direction.
+    ready_screen.set_active_tab(2);
 }
 
 void create_grinder_controls() {
@@ -147,14 +181,27 @@ void create_grinder_controls() {
     // Sim-only: switches Arc/Chart layout. Not part of the production UI -
     // the real device picks a layout via Settings, which is out of this
     // plan's scope (see "Not in scope" in the plan doc).
-    lv_obj_t* layout_btn = lv_button_create(lv_screen_active());
-    lv_obj_set_size(layout_btn, 70, 36);
-    lv_obj_align(layout_btn, LV_ALIGN_TOP_RIGHT, -6, 6);
-    lv_obj_set_style_bg_color(layout_btn, lv_color_hex(THEME_COLOR_ACCENT), 0);
-    lv_obj_add_event_cb(layout_btn, toggle_layout_event, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* layout_label = lv_label_create(layout_btn);
+    layout_button = lv_button_create(lv_screen_active());
+    lv_obj_set_size(layout_button, 70, 36);
+    lv_obj_align(layout_button, LV_ALIGN_TOP_RIGHT, -6, 6);
+    lv_obj_set_style_bg_color(layout_button, lv_color_hex(THEME_COLOR_ACCENT), 0);
+    lv_obj_add_event_cb(layout_button, toggle_layout_event, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* layout_label = lv_label_create(layout_button);
     lv_label_set_text(layout_label, "VIEW");
     lv_obj_center(layout_label);
+
+    // Sim-only: leaves the menu. Needed because MenuScreen covers the screen
+    // and eats the swipe that would otherwise take you back to the Ready
+    // tabs - see set_menu_visible(). Hidden unless the menu is open.
+    menu_exit_button = lv_button_create(lv_screen_active());
+    lv_obj_set_size(menu_exit_button, 70, 36);
+    lv_obj_align(menu_exit_button, LV_ALIGN_BOTTOM_RIGHT, -6, -6);
+    lv_obj_set_style_bg_color(menu_exit_button, lv_color_hex(THEME_COLOR_ACCENT), 0);
+    lv_obj_add_event_cb(menu_exit_button, menu_exit_event, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* exit_label = lv_label_create(menu_exit_button);
+    lv_label_set_text(exit_label, "EXIT");
+    lv_obj_center(exit_label);
+    lv_obj_add_flag(menu_exit_button, LV_OBJ_FLAG_HIDDEN);
 }
 
 void update_mock_grind() {
@@ -268,9 +315,11 @@ int main() {
     menu_screen.update_logging_toggle();
     menu_screen.hide();
 
-    lv_obj_add_event_cb(ready_screen.get_tabview(), ready_tab_changed, LV_EVENT_VALUE_CHANGED, nullptr);
-
+    // Controls first: ready_tab_changed() -> set_menu_visible() dereferences
+    // grind_button/layout_button/menu_exit_button, so they must exist before
+    // the handler that can touch them is ever registered.
     create_grinder_controls();
+    lv_obj_add_event_cb(ready_screen.get_tabview(), ready_tab_changed, LV_EVENT_VALUE_CHANGED, nullptr);
     show_ready();
 
     emscripten_set_main_loop(frame, 0, 1);

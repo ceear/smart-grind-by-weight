@@ -22,10 +22,12 @@ Windows-only `sim/` does. Two tiers of coverage, on purpose:
   `src/ui/screens/menu_screen.cpp`/`.h`, compiled via a shadow source tree
   (see "If the menu build breaks" below) and populated once with static
   demo data. You can see every page, its real layout, and its real LVGL
-  animations exactly as they render on-device. **No menu interaction is
-  simulated** — nothing here is wired to a working control path, so
-  buttons, toggles, and navigation don't do anything real. This exists to
-  answer "what does the menu look like and how is it animated," not "does
+  animations exactly as they render on-device. Moving *through* the menu is
+  real — drilling into a page and the back-chevron are LVGL's own `lv_menu`
+  navigation — but **nothing you change in it has any effect**: toggles,
+  sliders, radio buttons and actions like Calibrate or Motor Test are not
+  wired to a control path, so they animate and then do nothing. This exists
+  to answer "what does the menu look like and how does it move," not "does
   the menu work."
 
 Calibration, Autotune, the Confirm/Edit dialogs, OTA, and the
@@ -64,17 +66,19 @@ Open http://localhost:8080/smart-grind-web-sim.html
 
 ## Controls
 
-- Click the round button: start a grind (Ready screen) / stop a grind (while grinding).
-- Click "VIEW" (top right): switch between the Arc and Chart grinding layouts.
-- Swipe/drag left on the Ready screen (click-drag with a mouse) to reach
-  the 4th tab, "MAIN MENU". The round button turns into a grey gear there,
-  exactly as on the device - press it to open the real Settings/Menu
-  screens (see Scope above: visual-only, no working interactions).
-- Click "EXIT" (bottom right, visible only inside the menu): leave the menu
-  and return to the "MAIN MENU" gear page. This is a sim-only control:
-  MenuScreen covers the whole screen and consumes drags as its own list
-  navigation, so there is no swipe back out, and the menu's own back-chevron
-  leaves via the event bridge this simulator stubs to a no-op.
+These are the device's own controls, not simulator inventions - the harness
+wires them the same way the real controllers do.
+
+- Click the round button: start a grind (Ready screen) / stop a grind (while
+  grinding) / acknowledge a finished grind.
+- Tap the arc or the chart itself while a grind is on screen: switches
+  between the two grinding layouts.
+- Swipe/drag left on the Ready screen (click-drag with a mouse) to reach the
+  4th tab, "MAIN MENU". The round button turns into a grey gear there -
+  press it to open the real Settings/Menu screens (see Scope above:
+  visual-only, no working interactions).
+- Inside the menu, the back-chevron at the top left goes up one level, and
+  pressing it on the root page leaves the menu and returns to the gear page.
 
 ## If the menu build breaks after editing menu_screen.cpp
 

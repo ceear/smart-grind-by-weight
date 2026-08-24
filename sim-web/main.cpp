@@ -19,6 +19,10 @@
 // ESP32-only HX711-backed src/hardware/WeightSensor.h.
 #include "hardware/WeightSensor.h"
 #include "ui/components/blocking_overlay.h"
+// Bare spec, resolved via the ${SHADOW_ROOT}/ui include entry - the real,
+// unmodified header (only its .cpp is stood in for). Needed to register the
+// MENU_BACK handler that the menu's own back-chevron dispatches.
+#include "event_bridge_lvgl.h"
 
 #include <algorithm>
 #include <cmath>
@@ -40,8 +44,6 @@ DiagnosticsController stub_diagnostics;
 WeightSensor stub_weight_sensor;
 lv_obj_t* grind_button = nullptr;
 lv_obj_t* grind_icon = nullptr;
-lv_obj_t* layout_button = nullptr;
-lv_obj_t* menu_exit_button = nullptr;
 bool chart_layout = false;
 bool grinding = false;
 bool settling = false;
@@ -138,37 +140,36 @@ void grind_button_event(lv_event_t*) {
     }
 }
 
-void toggle_layout_event(lv_event_t*) {
+// GrindingUIController::handle_layout_toggle() on the device: tapping the arc
+// or the chart itself swaps the two grinding layouts, and only while a grind
+// is on screen (GRINDING / GRIND_COMPLETE / GRIND_TIMEOUT). The equivalent
+// guard here is simply that neither screen is visible outside a grind.
+void layout_toggle_event(lv_event_t*) {
+    if (ready_screen.is_visible()) return;
     chart_layout = !chart_layout;
-    if (!ready_screen.is_visible()) show_active_grind_screen();
+    show_active_grind_screen();
 }
 
 // MenuScreen's own root object is transparent (LV_OPA_TRANSP) by design: on
 // the real device UIManager::switch_to_state() hides ReadyScreen before
 // showing it, so there is never anything behind it to see through to. This
 // harness has to do that same hiding explicitly, or ReadyScreen's menu-tab
-// placeholder ("MAIN/MENU") bleeds through the menu, and the sim-only
-// Play/VIEW buttons (drawn straight onto lv_screen_active(), always on top)
-// float over it.
+// placeholder ("MAIN/MENU") bleeds through the menu and the round grind
+// button (drawn straight onto lv_screen_active(), always on top) floats
+// over it.
 //
-// Hiding ReadyScreen also means its tabview can no longer receive the swipe
-// that would take you back out - MenuScreen covers the full screen and
-// consumes drags as its own list navigation, so a right-swipe inside the
-// menu opens a submenu instead of leaving. Hence the sim-only EXIT button:
-// on the real device the menu's own back-chevron leaves via the event
-// bridge, which this simulator deliberately stubs out to a no-op.
+// Leaving the menu goes through the menu's own root back-chevron, not a
+// sim-only button: menu_screen.cpp's back_event_handler fires
+// EventType::MENU_BACK, and main() registers a handler for it below, the
+// same way menu_controller.cpp does on the device.
 void set_menu_visible(bool on) {
     if (on) {
         ready_screen.hide();
         menu_screen.show();
         lv_obj_add_flag(grind_button, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(layout_button, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(menu_exit_button, LV_OBJ_FLAG_HIDDEN);
     } else {
         menu_screen.hide();
-        lv_obj_add_flag(menu_exit_button, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(grind_button, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(layout_button, LV_OBJ_FLAG_HIDDEN);
         ready_screen.show();
         update_ready_button_icon();
     }
@@ -182,12 +183,6 @@ void ready_tab_changed(lv_event_t*) {
     update_ready_button_icon();
 }
 
-void menu_exit_event(lv_event_t*) {
-    // The device returns to READY with current_tab still 3, i.e. back onto the
-    // gear page rather than a profile tab - stay on 3 here too. Swiping right
-    // from there works normally again, since ReadyScreen is visible once more.
-    set_menu_visible(false);
-}
 
 void create_grinder_controls() {
     grind_button = lv_button_create(lv_screen_active());
@@ -204,30 +199,11 @@ void create_grinder_controls() {
     lv_obj_set_style_text_font(grind_icon, &lv_font_montserrat_24, 0);
     lv_obj_center(grind_icon);
 
-    // Sim-only: switches Arc/Chart layout. Not part of the production UI -
-    // the real device picks a layout via Settings, which is out of this
-    // plan's scope (see "Not in scope" in the plan doc).
-    layout_button = lv_button_create(lv_screen_active());
-    lv_obj_set_size(layout_button, 70, 36);
-    lv_obj_align(layout_button, LV_ALIGN_TOP_RIGHT, -6, 6);
-    lv_obj_set_style_bg_color(layout_button, lv_color_hex(THEME_COLOR_ACCENT), 0);
-    lv_obj_add_event_cb(layout_button, toggle_layout_event, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* layout_label = lv_label_create(layout_button);
-    lv_label_set_text(layout_label, "VIEW");
-    lv_obj_center(layout_label);
-
-    // Sim-only: leaves the menu. Needed because MenuScreen covers the screen
-    // and eats the swipe that would otherwise take you back to the Ready
-    // tabs - see set_menu_visible(). Hidden unless the menu is open.
-    menu_exit_button = lv_button_create(lv_screen_active());
-    lv_obj_set_size(menu_exit_button, 70, 36);
-    lv_obj_align(menu_exit_button, LV_ALIGN_BOTTOM_RIGHT, -6, -6);
-    lv_obj_set_style_bg_color(menu_exit_button, lv_color_hex(THEME_COLOR_ACCENT), 0);
-    lv_obj_add_event_cb(menu_exit_button, menu_exit_event, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* exit_label = lv_label_create(menu_exit_button);
-    lv_label_set_text(exit_label, "EXIT");
-    lv_obj_center(exit_label);
-    lv_obj_add_flag(menu_exit_button, LV_OBJ_FLAG_HIDDEN);
+    // Tap-to-swap-layout, wired the same way GrindingUIController::
+    // setup_event_handlers() does it on the device: a CLICKED handler on each
+    // grinding screen's own root object, not a separate button.
+    lv_obj_add_event_cb(arc_screen.get_screen(), layout_toggle_event, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(chart_screen.get_screen(), layout_toggle_event, LV_EVENT_CLICKED, nullptr);
 }
 
 void update_mock_grind() {
@@ -341,9 +317,16 @@ int main() {
     menu_screen.update_logging_toggle();
     menu_screen.hide();
 
-    // Controls first: ready_tab_changed() -> set_menu_visible() dereferences
-    // grind_button/layout_button/menu_exit_button, so they must exist before
-    // the handler that can touch them is ever registered.
+    // The menu's root back-chevron dispatches MENU_BACK through the real event
+    // bridge (menu_screen.cpp's back_event_handler). Registering it here is
+    // exactly what menu_controller.cpp does on the device, so leaving the menu
+    // uses the genuine control rather than a bolted-on simulator button.
+    EventBridgeLVGL::register_handler(EventBridgeLVGL::EventType::MENU_BACK,
+                                      [](lv_event_t*) { set_menu_visible(false); });
+
+    // Controls first: ready_tab_changed() -> update_ready_button_icon()
+    // touches grind_button, so it must exist before the handler that can
+    // reach it is ever registered.
     create_grinder_controls();
     lv_obj_add_event_cb(ready_screen.get_tabview(), ready_tab_changed, LV_EVENT_VALUE_CHANGED, nullptr);
     show_ready();

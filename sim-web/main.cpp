@@ -59,13 +59,31 @@ void set_grind_button(const char* symbol, uint32_t color) {
     if (grind_button) lv_obj_set_style_bg_color(grind_button, lv_color_hex(color), 0);
 }
 
+void set_menu_visible(bool on); // defined below, used by grind_button_event
+
+bool on_menu_tab() {
+    return lv_tabview_get_tab_act(ready_screen.get_tabview()) == 3;
+}
+
+// Mirrors GrindingUIController::update_grind_button_icon()'s READY branches
+// (src/ui/controllers/grinding_controller.cpp): on the 4th tab the big round
+// button is a neutral-grey gear that opens the menu, everywhere else it's the
+// red Play button that starts a grind.
+void update_ready_button_icon() {
+    if (on_menu_tab()) {
+        set_grind_button(LV_SYMBOL_SETTINGS, THEME_COLOR_NEUTRAL);
+    } else {
+        set_grind_button(LV_SYMBOL_PLAY, THEME_COLOR_PRIMARY);
+    }
+}
+
 void show_ready() {
     grinding = false;
     settling = false;
     arc_screen.hide();
     chart_screen.hide();
     ready_screen.show();
-    set_grind_button(LV_SYMBOL_PLAY, THEME_COLOR_PRIMARY);
+    update_ready_button_icon();
 }
 
 void show_active_grind_screen() {
@@ -104,6 +122,12 @@ void start_grind() {
 
 void grind_button_event(lv_event_t*) {
     if (ready_screen.is_visible()) {
+        // Same branch the real GrindingUIController takes on a button press in
+        // READY with current_tab == 3: open the menu instead of grinding.
+        if (on_menu_tab()) {
+            set_menu_visible(true);
+            return;
+        }
         start_grind();
     } else if (grinding || settling) {
         grinding = false;
@@ -146,21 +170,23 @@ void set_menu_visible(bool on) {
         lv_obj_clear_flag(grind_button, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(layout_button, LV_OBJ_FLAG_HIDDEN);
         ready_screen.show();
+        update_ready_button_icon();
     }
 }
 
-// ReadyScreen doesn't have a dedicated "open menu" transition in production -
-// the menu tab IS one of its 4 swipeable tabs (index 3).
+// Reaching the 4th tab does NOT open the menu - on the device it shows
+// ReadyScreen's own "MAIN MENU" page and turns the round button into a gear;
+// only pressing that gear switches to UIState::MENU. Mirrored here so the
+// simulator has the same two-step entry as the hardware.
 void ready_tab_changed(lv_event_t*) {
-    set_menu_visible(lv_tabview_get_tab_act(ready_screen.get_tabview()) == 3);
+    update_ready_button_icon();
 }
 
 void menu_exit_event(lv_event_t*) {
+    // The device returns to READY with current_tab still 3, i.e. back onto the
+    // gear page rather than a profile tab - stay on 3 here too. Swiping right
+    // from there works normally again, since ReadyScreen is visible once more.
     set_menu_visible(false);
-    // Land on Custom (tab 2), the tab you swipe left from to reach the menu -
-    // leaving the tabview parked on 3 would re-open the menu on the next swipe
-    // in either direction.
-    ready_screen.set_active_tab(2);
 }
 
 void create_grinder_controls() {

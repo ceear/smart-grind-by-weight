@@ -31,3 +31,8 @@ tools/web-flasher/demo/index.html
 
 # sim-web build output
 sim-web/build/
+
+# AI-assistant working notes / session handoffs and plan docs — internal
+# process artifacts, not project documentation.
+docs/WIFI_FORK_COMPARISON_HANDOUT.md
+docs/superpowers/plans/
